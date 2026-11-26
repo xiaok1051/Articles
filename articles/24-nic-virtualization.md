@@ -621,4 +621,38 @@ vdpa device 挂上总线后，作为 vdpa 驱动注册的 `vhost_vdpa_driver`（
 
 ## 11. 源码：guest RDMA 与 SF 的设备模型
 
+前两章分别跟读了 vDPA 的队列建立与规则卸载，本章换到另外两条线：guest 里的 RDMA 设备从何而来，以及 DPU 上成百上千个轻量函数如何被内核当作设备来管理。前者回答「VF 直通之后，虚拟机里的 `ibv_devinfo` 为什么能看到一块正常的 IB 卡」，后者回答「SF 没有 PCI 配置空间，凭什么能绑定驱动」。以 Linux v6.12 为准，代码取自 `infiniband/hw/mlx5/main.c`、`infiniband/hw/mlx5/ib_rep.c`、`mlx5/core/dev.c`、`mlx5/core/sf/devlink.c` 与 `mlx5/core/sf/dev/`；行号随版本可能变动，定位时以函数名为准。
+
+### 11.1 guest 里的 IB 设备注册
+
+guest 中的 VF 是一个普通 PCI 函数，`mlx5_core` 在 PCI 探测后接管它，但并不直接注册 IB 设备。核心驱动按协议把设备拆成若干辅助设备：`mlx5_register_device`（`dev.c:447`）触发 `mlx5_rescan_drivers_locked`，后者经 `add_drivers`（471）遍历 `mlx5_adev_devices` 表（233）。表中每一项以名字后缀与支持条件描述一种协议设备，例如 `rdma` 的项要求 `mlx5_rdma_supported` 且 `is_ib_enabled` 为真（241-243），另有 `eth`、`eth-rep`、`rdma-rep` 等（244-250）。条件满足时 `add_adev`（300）以 `dev->device` 为父设备创建 `auxiliary_device` 并挂上辅助总线（316-326）。
+
+mlx5_ib 正是以辅助驱动的身份绑定这块设备。`mlx5r_probe`（`main.c:4972`）从 `mlx5_adev` 取回核心设备指针，先按链路层与 RoCE 状态选配置：以太网链路且未开启 RoCE 时用 `raw_eth_profile`，否则用 `pf_profile`（5008-5011），再 `ib_alloc_device` 并调 `__mlx5_ib_add`（5013）。后者（4670）按配置表的顺序逐个执行 stage，其中注册 IB 设备的是 `MLX5_IB_STAGE_IB_REG`（4748-4750），由 `mlx5_ib_stage_ib_reg_init`（4525）调用 `ib_register_device`（4536），设备名默认 `mlx5_%d`，LAG 场景下为 `mlx5_bond_%d`，父设备取 `mdev->pdev->dev`。端口数取 HCA 的 `num_ports` 与 `num_vhca_ports` 较大者（4985-4986），写入 `phys_port_cnt`（5006）；RoCE 初始化 stage 随后建立端口与 GID 表，GID 随 netdev 的地址事件更新，`set_roce_addr`（618）把 IPv4/IPv6 地址写进 RoCE 地址表，入口是 `mlx5_ib_add_gid`（658）。
+
+对 guest 而言，这条路径的结果与裸机没有区别：`ib_core` 看到一块字段齐全的 IB 设备，端口数、GID 与能力都来自 VF 的 HCA 能力以及它对应的 netdev，应用栈仍是 `rdma-core → ib_core → mlx5_ib → mlx5_core(VF) → 硬件`。差别只在宿主侧：VF 与 eSwitch vport 的绑定、以及该 vport 的转发策略由主机建立（见前述讨论 SR-IOV 与 VF、以 eSwitch 与 representor 为主题的两章），guest 既不感知 vport，也不参与策略。这正是 VF 直通的含义：数据面入口在 guest 内的驱动，控制面归属留在宿主。
+
+### 11.2 PF 侧的 RDMA representor
+
+switchdev 模式下，宿主还需要一个 RDMA 侧的句柄来观察每个 VF 的 RDMA 端口，这一职责由 RDMA representor 承担。它是一个独立的辅助设备 `mlx5_core.rdma-rep`（`dev.c:249-250`），支持条件为 `is_ib_rep_supported`；绑定后 `mlx5r_rep_probe`（`ib_rep.c:231`）调用 `mlx5_eswitch_register_vport_reps(esw, &rep_ops, REP_IB)`（239）把一组回调注册进 eSwitch。`rep_ops`（189-193）只有三个成员：`load`、`unload` 与 `get_proto_dev`，最后一项即 `mlx5_ib_rep_to_dev`（132），从 `rep->rep_data[REP_IB].priv` 取回对应的 IB 设备。
+
+load 的两种走法决定了 representor 的存在形式。uplink rep 需要独立设备：`mlx5_ib_vport_rep_load`（48）分配 `mlx5_ib_dev`，把 `is_rep` 置真（102），端口数取整个 eSwitch 的 vport 总数（50），以 `raw_eth_profile` 调 `__mlx5_ib_add`（115），得到一个专供 rep 使用的 IB 设备。VF 与 SF 的 rep 不新建设备，走 `mlx5_ib_set_vport_rep`（10-27）：先经 `mlx5_eswitch_uplink_get_proto_dev` 取回 uplink 的 IB 设备（18），把 rep 记到 `port[vport_index]`（22），再用 `ib_device_set_netdev` 把该 IB 端口绑到 VF 的以太 rep netdev（24-26）；`mlx5_ib_get_rep_netdev`（207）取的是 `REP_ETH` 的 proto dev，因此 RDMA 端口与以太 representor 指向同一个 vport。unload 反向清理：先解开 netdev 绑定并清空 `rep_data`，uplink 再拆除专用设备。
+
+由此可见，RDMA representor 不是第二套数据面，而是 uplink IB 设备上的一个附加端口：它的 netdev 指向某个 VF 的以太 rep，上层协议（地址解析、CM 等）据此把这个端口与 vport 对应起来。eth rep 是报文的入口，rdma rep 是同一 vport 在 RDMA 栈里的身份；前者承接改写与转发规则，后者让宿主侧的 RDMA 组件看见「这里有一个 VF 的 RDMA 端口」。两者都不复制 guest 的队列与内存。
+
+### 11.3 SF 的设备模型：devlink port → auxiliary device
+
+SF 的设备模型与 VF 完全不同，起点是 devlink。`devlink port add ... flavour pcisf` 进入 `mlx5_devlink_sf_port_new`（`devlink.c:301`），先做属性校验（310）：flavour 必须是 `DEVLINK_PORT_FLAVOUR_PCI_SF`，用户必须给出唯一的 `sfnum`，`pfnum` 必须匹配本设备（269-291）；再确认设备支持 SF 表（314-317）；最后要求 eSwitch 处于 switchdev 模式（319-323），否则直接拒绝。校验通过后 `mlx5_sf_add`（238）先从硬件函数表中分配一个 id（`mlx5_sf_alloc`，247），再调 `mlx5_eswitch_load_sf_vport`（251）在 eSwitch 内登记 devlink port 与该端口的 SF rep（`eswitch.c:1164`，其中 `mlx5_esw_offloads_init_sf_rep` 在 1175），最后使能 vport（1179）。至此控制面的 port 与 rep 就绪，但 SF 的驱动设备尚未出现。
+
+真正的设备在 SF 被激活时由固件事件催生。VHCA 状态通知处理函数 `mlx5_sf_dev_state_change_handler`（`sf/dev/dev.c:156`）在收到 `ACTIVE` 事件（190）时调 `mlx5_sf_dev_add`（89）：构造 `auxiliary_device`，名字取自 `MLX5_SF_DEV_ID_NAME`，父设备为父 PF 的 PCI 设备（111-114），`bar_base_addr` 按 `sf_index` 从父设备的 BAR 表中切出（119），`auxiliary_device_init` 与 `auxiliary_device_add` 把它挂上辅助总线（123、130）。`mlx5_sf_dev_probe`（`sf/dev/driver.c:25`）匹配 `mlx5_core.sf`（120-123），为 SF 新建一个 `mlx5_core_dev`：分配自己的 devlink（32），`bar_addr` 与 `iseg_base` 指向那块 BAR 切片（39-40），`coredev_type` 标为 `MLX5_COREDEV_SF`（41），`parent_mdev` 指回父设备（42）。
+
+初始化分两条路。父设备若是 ECPF（`MLX5_ESWITCH_MANAGER` 为真），只做轻量初始化（47-48、71）：核心设备就位，暂不创建协议辅设备。否则走完整 `mlx5_init_one`（73），其末尾的 `mlx5_register_device`（`main.c:1493`）再次触发 `add_drivers`，于是 SF 得到自己的 `eth` 与 `rdma` 辅设备，mlx5e 与 mlx5_ib 以与 PF 完全相同的代码路径绑定，SF 上出现独立网口与 IB 设备。拆除是创建的逆序：`TEARDOWN_REQUEST` 或 `ALLOCATED` 事件调 `mlx5_sf_dev_del`（`sf/dev/dev.c:148`），辅助设备移除时 `mlx5_sf_dev_remove`（`driver.c:92`）释放 devlink 与映射。
+
+与 VF 对照，差别在「函数从哪来」。VF 的函数由 PCIe 配置空间中的 SR-IOV capability 描述，数量在使能时固定，宿主须经 PCI 枚举与 rescan 才能看到；SF 的函数由固件在设备内部创建，没有 BDF，也不占 PCI 配置空间，宿主通过 devlink port 声明它、通过辅助总线绑定驱动，BAR 则从父设备已映射的 BAR 中按索引切片（119）。因此 SF 的创建是纯控制面操作，数量由设备能力（`mlx5_sf_max_functions`）而非 PCIe 结构限定，这正是 DPU 能承载大量轻量函数的结构原因。前述讨论 DPU 与 SF 的章节所述「用 devlink 管理函数生命周期」，在代码里就是这条 port new → 固件激活 → VHCA 事件 → 辅助设备 → 协议驱动绑定的链条。
+
+### 11.4 小结
+
+收拢本章：guest 里的 RDMA 是 VF 直通在 RDMA 上的直接应用——VF 作为 PCI 函数被 guest 的 `mlx5_core` 接管，核心按协议创建辅助设备，`mlx5_ib` 经 stage 表注册出一块与裸机无异的 IB 设备，端口与 GID 取自 VF 的 netdev；宿主不参与其数据面，只经 eSwitch vport 决定流量去向。RDMA representor 把同一 vport 在宿主 RDMA 栈里表示成 uplink 设备的一个端口，供上层观察与引导，但它不搬运报文。SF 则把设备模型从 PCI 搬到 devlink 与辅助总线：devlink 声明函数、固件负责激活、辅助设备承载驱动、BAR 切片代替独立 BAR，从而摆脱了 SR-IOV 的固定函数数与枚举成本。
+
+三条线共同的判据仍是控制权：guest 拥有 RDMA 数据面的队列与内存，宿主保留函数的创建、绑定与转发策略。SF 只是把「函数」这一层的创建方式，从硬件的静态划分改为软件的按需声明——形态不同，分工未变。
+
 ## 收尾
