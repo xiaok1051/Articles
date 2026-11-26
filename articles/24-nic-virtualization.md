@@ -365,6 +365,78 @@ SF 的生命周期依附于 PF。SF 由 PF 驱动在设备内切分，创建与�
 
 ## 7. 源码：VF 使能与生命周期
 
+原理篇讨论 VF 直通时指出，创建与管理 VF 的始终是主机侧 PF 驱动，guest 内的驱动只负责操作这一个功能。本章下沉到源码，沿 `mlx5_core` 驱动跟读这条分工在内核中的落点：主机写 sysfs 后如何进入驱动回调，PF 驱动如何备好资源并触发 VF 枚举，关闭时按什么顺序拆解，以及 VF 在 guest 内加载时如何识别自身身份、避免重复 PF 的切分职责。以下以 Linux v6.12 为准，代码取自 `drivers/net/ethernet/mellanox/mlx5/core/sriov.c`、`main.c` 与 `drivers/pci/iov.c`；行号随版本可能变动，定位时应以函数名为准。
+
+### 7.1 从 sysfs 到 sriov_configure
+
+主机通过 PF 的 sysfs 属性 `sriov_numvfs` 控制 VF 数量。该属性由 PCI 核心在 `drivers/pci/iov.c` 中导出，写入处理函数 `sriov_numvfs_store`（`iov.c:415`）完成一系列校验后才交给驱动。它先以 `kstrtou16` 解析数值（423），超过 TotalVFs 则返回 `-ERANGE`（426）；随后 `device_lock` 锁住设备（429），若请求数量与当前 `num_VFs` 相同则直接返回（431）；PF 未绑定驱动（435）或驱动未注册 `sriov_configure` 回调（442）均返回 `-ENOENT`；请求为 0 时走停用分支（450），而希望在已有 VF 的状态下再次使能则拒绝并返回 `-EBUSY`（455-459）。校验通过后，核心调用驱动的 `sriov_configure(pdev, num_vfs)`（462），并核对返回值与请求数量。
+
+驱动的挂接点在 `main.c` 的 `pci_driver` 结构中：`mlx5_core_driver`（`main.c:2271`）以 `.sriov_configure = mlx5_core_sriov_configure`（2280）注册回调。该函数定义于 `sriov.c:213`，签名与 PCI 核心约定一致，按数量分派到使能与停用两条路径：
+
+```c
+int mlx5_core_sriov_configure(struct pci_dev *pdev, int num_vfs)
+{
+	if (num_vfs)
+		err = mlx5_sriov_enable(pdev, num_vfs);
+	else
+		mlx5_sriov_disable(pdev, true);
+	return err ? err : num_vfs;
+}
+```
+
+成功时函数返回实际使能的 VF 数，恰与 `sriov_numvfs_store` 中的比对相呼应。这里还体现了 SR-IOV 的一条硬性约束：VF 只支持整体停用，不支持部分关闭。`sriov_numvfs_store` 因此在 `num_VFs` 非零时拒绝再次使能并返回 `-EBUSY`（455-459），要求先写 0 关掉全部 VF、再写目标数量——这与规范中「NumVFs 只能在 VF Enable 清零时修改」一致。驱动的返回值同样参与语义：核心比对返回数与请求数，若驱动只使能了较少数量，会发出告警但仍以驱动的结果为准记录。至此，一次 sysfs 写入被转成驱动内部的一次使能或停用调用。
+
+### 7.2 VF 使能流程
+
+![VF 使能调用链](../images/24-nic-virt-code-vf.png)
+
+使能分为设备侧与 PCI 侧两段，由 `mlx5_sriov_enable`（`sriov.c:179`，static）串起。它先取 devlink 锁，调用 `mlx5_device_enable_sriov` 完成设备侧的 VF 准备（186），再调用 `pci_enable_sriov` 触发 PCI 层的枚举（193）。两段的顺序不能颠倒：设备侧要先把 VF 在硬件中使能、备好资源，PCI 层才能把它们作为功能实例呈现到总线上。
+
+设备侧的工作在 `mlx5_device_enable_sriov`（`sriov.c:72`）中完成。它首先调用 `mlx5_eswitch_enable` 打开 eSwitch、为 `num_vfs` 个 VF 建立转发上下文（78）；随后逐个 VF 循环：先经 blocking notifier 发出 `MLX5_PF_NOTIFY_ENABLE_VF` 通知（90），再调用 `mlx5_core_enable_hca(dev, vf + 1)` 使能该 VF 的 HCA 功能（92），设置其 MSI-X 向量数（98），标记 `vfs_ctx[vf].enabled`（106）；对 IB 端口类型的设备，还需借 `sriov_restore_guids` 恢复该 VF 的 GUID 与策略（111）。这些步骤失败时以 `continue` 跳过单个 VF 并告警，而非让整个使能失败。
+
+这一步准备的资源可分三类。其一是 eSwitch 侧：每个 VF 需要一个 vport 与转发上下文，由 `mlx5_eswitch_enable` 一并建立，这是 VF 日后能接入硬件交换、被 representor 管理的前提。其二是功能侧：每个 VF 的 HCA 需经 `mlx5_core_enable_hca` 单独使能并分配 MSI-X 向量，二者决定了 VF 能否上报中断、能否被驱动正常使用。其三是身份侧：对 IB 端口，VF 的 GUID 与状态策略需从保存的 `vfs_ctx` 中恢复，使其在子网中拥有稳定的标识。三者都落在设备内部、靠固件命令完成，因此在 PCI 枚举之前必须先做好。
+
+设备侧就绪后，`mlx5_sriov_enable` 调用 `pci_enable_sriov(pdev, num_vfs)`（`sriov.c:193`）。这一层进入 PCI 核心的 `sriov_enable`（`iov.c:597`）：它核对 `num_VFs` 是否已使能（612），读取 InitialVFs 并校验请求数量不超过 TotalVFs 与 InitialVFs 的约束（615-622），确认 IOV BAR 资源数量与记录一致（631），检查末个 VF 的 BDF 是否落在总线号范围内（636），再经 `pci_enable_resources` 使能 IOV BAR 资源（643）。
+
+参数校验的核心是数量边界。`sriov_enable` 读取设备报告的 InitialVFs，要求请求数量不超过 TotalVFs；在不支持 VF Migration 能力的情况下，请求数量还不得超过 InitialVFs（615-622）。这一约束的用意在于：TotalVFs 是硬件的理论上限，而 InitialVFs 是复位后默认可用的数量，超出 InitialVFs 的 VF 需要额外的迁移或重配置支持才能启用。数量合法之后，核心还要确认 BAR 资源足够——`nres` 与 `iov->nres` 不一致即判定 IOV BAR 未全部就绪并返回 `-ENOMEM`（631-634），因为每个 VF 的 BAR 窗口都要系统预留地址空间。
+
+校验通过后，核心写 NumVFs（675），置位 Control 中的 VF Enable 与 VF MSE（676-680），调用 `sriov_add_vfs` 为每个 VF 建立 `pci_dev`（682）——这一步即按 First VF Offset 与 VF Stride 推算出各 VF 的 BDF，创建 virtfn 并登记其 physfn，VF 由此出现在总线上。VF 并不需要一套全新的地址规划：它的 BAR 尺寸由 PF 的 SR-IOV Capability 中 VF BAR0-5 字段给出，核心据此为每个 VF 分配窗口，这正是原理篇所说「VF 自身不具备配置地址资源的能力」在代码中的体现。最后发出 `KOBJ_CHANGE` uevent 并记录 `num_VFs`（686-687）。
+
+失败的回滚按层展开。若 `pci_enable_sriov` 返回错误，`mlx5_sriov_enable` 立即调用 `mlx5_device_disable_sriov(dev, num_vfs, true, true)`（196）撤销先前的设备侧准备。若失败发生在 PCI 核心内部（例如 `pcibios_sriov_enable` 或 `sriov_add_vfs`），`sriov_enable` 跳到 `err_pcibios` 标签，清除 VF Enable 与 MSE 位并回写 Control（692-696），调用 `pcibios_sriov_disable`，最后把 NumVFs 复位为 0（703）。两层各自的回滚保证失败后不残留半个使能状态。
+
+### 7.3 VF 关闭与回退
+
+关闭由 `mlx5_sriov_disable`（`sriov.c:201`）承担，其顺序与使能相反：先做 PCI 层停用，再做设备层拆解。函数开头即调用 `pci_disable_sriov(pdev)`（207），再取 devlink 锁调用 `mlx5_device_disable_sriov`（209）。PF 驱动卸载时也走同一函数，`remove_one` 在拆除设备前先调用 `mlx5_sriov_disable(pdev, false)`（`main.c:2015`），参数 `false` 表明这不是调整数量，而是整体卸载。
+
+PCI 层的 `pci_disable_sriov`（`iov.c:1083`）进入 `sriov_disable`（716）：先经 `sriov_del_vfs` 逐个移除 VF 的 `pci_dev`（723），使系统不再持有这些功能实例；随后清除 VF Enable 与 MSE 位并回写 Control（724-728），`ssleep(1)` 给硬件一个稳定的窗口，再调用 `pcibios_sriov_disable`，最后把 `num_VFs` 与 NumVFs 归零（735-736）。
+
+设备层的 `mlx5_device_disable_sriov`（`sriov.c:126`）从最后一个 VF 倒序循环（134）：对每个已使能的 VF 先发出 `MLX5_PF_NOTIFY_DISABLE_VF` 通知（140），再调用 `mlx5_core_disable_hca(dev, vf + 1)` 停用其 HCA 功能（142），清 `vfs_ctx[vf].enabled`（147）；随后 `mlx5_eswitch_disable_sriov` 拆除 eSwitch 的 VF 上下文（150）。收尾阶段尤其关键：它调用 `mlx5_wait_for_pages` 等待 VF 占用的内存页被回收（168、175），若超时则告警。这一等待依据设备内部按功能维护的页计数器（`page_counters`）判断资源是否已归还，代码分别针对 `MLX5_EC_VF` 与 `MLX5_VF` 两类计数等待（168、175），并在 ECPF 场景下跳过对 host VF 页的等待（172）。它构成关闭顺序中「先停访问、后放资源」的技术保证：仅停用 HCA 并不等于硬件已释放全部内存，必须确认在途页回收完毕，PF 才可以安全地把这些资源交还系统或重新分配。
+
+两段的先后正是为了避免在途访问与悬挂引用。PCI 层先移除 VF 设备，此后没有新的 MMIO 与 DMA 能指向这些功能，绑定到 VF 的驱动也随之解绑；设备层再停用 HCA 并等待页回收，确保硬件侧不再有未完成的请求指向即将释放的资源。若反过来先拆设备层、再撤 PCI 层，VF 设备在此期间仍可能被访问，落到已失效的硬件上下文之上。这与规范要求的「修改 NumVFs 前先清 VF Enable、先停访问再改配置」一脉相承。使能与停用因此构成一对对称的逆序：使能是设备侧先备资源、PCI 层后枚举；停用是 PCI 层先撤设备、设备侧后清资源。
+
+还有一条与驱动重载相关的路径值得区分。PF 驱动卸载再加载时，VF 在 PCI 层面可能依然存在；`mlx5_load_one` 会调用 `mlx5_sriov_attach`（`main.c:1406`），它在 `pci_num_vf` 非零时重新执行设备侧使能（`sriov.c:255-261`），把已存在的 VF 在硬件中重新建立；卸载时 `mlx5_unload` 调用 `mlx5_sriov_detach`（`main.c:1454`），仅做设备侧拆解而不触碰 PCI 层（`sriov.c:264-270`）。attach/detach 与 enable/disable 的分工由此清晰：前者服务于驱动自身的加载与卸载、保留 PCI 层 VF，后者服务于 sysfs 上对 VF 数量的增减、连 PCI 层一并处理。
+
+### 7.4 guest 侧的 VF probe
+
+VF 经 VFIO 直通给 guest 后，guest 内核在总线枚举时看到的是一个普通的 PCIe 功能，按其 device ID 匹配驱动并调用 probe。`mlx5` 的 `probe_one`（`main.c:1949`）在初始化时先判定身份：设备 ID 表为每个 VF 型号带上 `MLX5_PCI_DEV_IS_VF` 标志（例如 `main.c:2227` 起的各 VF 条目），`probe_one` 据此写入 `coredev_type`：
+
+```c
+dev->coredev_type = id->driver_data & MLX5_PCI_DEV_IS_VF ?
+		 MLX5_COREDEV_VF : MLX5_COREDEV_PF;
+```
+
+（`main.c:1965-1966`）这一字段随后由 `mlx5_core_is_vf` 判定——它只比较 `coredev_type` 是否等于 `MLX5_COREDEV_VF`（`driver.h:1231`）；与之对应的 `mlx5_core_is_pf` 则比较是否为 `MLX5_COREDEV_PF`（`driver.h:1226`）。后续初始化据此分岔。
+
+最直接的分岔落在 SR-IOV 相关路径上。`mlx5_sriov_init`（`sriov.c:295`）开头即判断 `if (!mlx5_core_is_pf(dev)) return 0;`（301-302），VF 因此不分配 `vfs_ctx`、不建立 notifier 链——它没有 VF 可供切分，自然不承担 PF 的切分职责。`mlx5_sriov_attach`（`sriov.c:255`）同样对非 PF 直接返回 0（257-258），于是 VF 不会执行 `mlx5_device_enable_sriov` 这条设备侧使能路径。guest 内的 VF 实例继续完成自身的设备注册：映射 BAR、建立与硬件对话所需的基础设施并向上注册（以太网与 RDMA 侧的具体注册留待后续章节），但整个过程不触及创建与切分 VF 的那部分逻辑。
+
+需要说明的是，VF 侧仍拥有自己的命令接口与事件队列，初始化时据此与固件交互，这也是它能独立映射 BAR、注册网口与 RDMA 设备的原因；但这套接口只够它管理自身。凡触及端口配置、全局资源或 eSwitch 的操作，仍须由 PF 侧代为完成，VF 拿到的是「操作自己这一份」的权限，而非「管理整张卡」的权限。当 VF 被复位或从 guest 中移除时，`mlx5_core` 按与 probe 相反的顺序拆除，注销它曾向以太网与 RDMA 子系统注册的实体，其生命周期始终系于 PF。
+
+这一分岔正是原理篇所述分工在代码里的体现：VF 驱动是一个「使用者」而非「管理者」。它按自身的 device ID 加载，走的是与 PF 相同的驱动、不同的初始化分支；能操作的范围限于这一个功能，既无法创建下一层 VF，也无法配置其他功能的资源。凡涉及较高权限、影响全局的操作仍要经 PF 侧转交，因此 PF 驱动的存在是 VF 可用的前提——这与关闭时 VF 随 PF 一起拆除的现象互为表里。
+
+### 7.5 小结
+
+把这一章收拢：VF 的创建、使能与关闭全部由主机侧 PF 驱动完成——sysfs 写入经 PCI 核心交给 `mlx5_core_sriov_configure`，使能时先备好设备侧资源再调 `pci_enable_sriov` 枚举 VF，关闭时先撤 PCI 层设备、再清设备侧资源并等待页回收。guest 内的 `mlx5_core` 只是在 probe 时由 `mlx5_core_is_vf` 识别出自己是 VF，走一条跳过切分职责的初始化分支，获得对单个功能的使用权。创建与控制始终留在 PF 侧，guest 仅获得使用权，这正是 VF 直通把数据面交给 guest、把管控留在主机的源码依据，也与前面原理篇对 VF 直通的划分相呼应。
+
 ## 8. 源码：eSwitch 模式切换与 representor 注册
 
 ## 9. 源码：TC flower 规则卸载
