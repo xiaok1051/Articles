@@ -85,16 +85,17 @@ vDPA 试图同时保留 virtio 的兼容性与直通的性能，手段是把前�
 
 SR-IOV 把一个物理 PCIe 功能拆成两类实体。一类是 PF（Physical Function），保留完整的配置空间、BAR 与管理能力，负责切分与配置；另一类是由它创建出来的若干 VF（Virtual Function），每一个都是独立的 PCIe 功能，拥有各自的配置空间、BAR 与 MSI-X 中断表，在总线上对应各自的路由 ID（即 BDF）。VF 在硬件上是轻量的功能实例，与 PF 共享同一套物理端口、PHY 与大部分收发引擎，并没有独立的物理网络接口；它之所以看起来像一块独立网卡，是因为配置空间与 BAR 被切分，DMA 与中断可以按功能独立寻址。
 
-一个 PF 最多能切出多少 VF 由设备能力决定，以只读的 TotalVFs（或 InitialVFs）字段报告。VF 的呈现方式与启用数量，则由 SR-IOV Extended Capability 中的若干字段控制：
+一个 PF 最多能切出多少 VF 由设备能力决定：TotalVFs 报告硬件支持的最大 VF 数，InitialVFs 报告复位后默认可用的 VF 数（可小于 TotalVFs），而 NumVFs 是当前使能数，不超过 TotalVFs。VF 的呈现方式与启用数量，则由 SR-IOV Extended Capability 中的若干字段控制：
 
 | 字段 | 作用 |
 | --- | --- |
-| VF Enable | SR-IOV Control 中的使能位。置位后 VF 才真正生效、可被枚举与访问；清零则 VF 关闭。 |
+| VF Enable | SR-IOV Control 中的使能位。置位后 VF 才真正生效、可被枚举与访问；清零则 VF 关闭。VF 能否被访问还受 SR-IOV Control 中 VF MSE（Memory Space Enable）位控制。 |
 | NumVFs | 当前启用的 VF 数量。写 0 关闭全部 VF；规范要求修改该字段前先把 VF Enable 清零。 |
-| TotalVFs / InitialVFs | 只读，报告设备支持的 VF 数量上限。 |
+| TotalVFs / InitialVFs | 只读。TotalVFs 报告硬件支持的最大 VF 数；InitialVFs 报告复位后默认可用的 VF 数，可小于 TotalVFs。 |
 | First VF Offset | VF1 的路由 ID 相对 PF 的偏移，用于推算第一个 VF 的 BDF。 |
 | VF Stride | 相邻两个 VF 的路由 ID 步长。偏移与步长一起，即可算出全部 VF 的 BDF。 |
-| VF BAR0–5 / VF Device ID | 描述系统为每个 VF 分配的 BAR 窗口尺寸，以及 VF 对外呈现的 Device ID。 |
+| VF BAR0–5 | 描述系统为每个 VF 分配的 BAR 窗口尺寸，为 VF 提供资源窗口。 |
+| VF Device ID | 报告 VF 对外呈现的 PCI 设备 ID。 |
 
 在硬件实现上，每个 VF 的 BAR 大小由上述能力字段给出，系统在启用 VF 时按这些尺寸为每个 VF 分配各自的 BAR 窗口。这些窗口与 PF 自身的 BAR 相互独立，是系统眼中的独立资源；在硬件内部它们通常来自同一块寄存器地址空间的切分，但这一内部布局对系统并不可见。这也是必须先由 PF 驱动完成资源分配、VF 才能被枚举的原因：VF 本身不具备配置自身地址资源的能力。
 
@@ -120,7 +121,7 @@ VF 被直通后，guest 驱动对硬件的访问不再经过 hypervisor 的软�
 
 需要区分的是配置空间与数据面。VF 的 PCI 配置空间访问仍由 VFIO 与 QEMU 截获并模拟，读写配置寄存器依旧会产生陷出；但收发所依赖的 BAR 映射已在建立阶段完成对接，逐包路径不再经过这一层。中断的投递同样走硬件直通：VFIO 把 MSI-X 向量与 eventfd 关联，硬件触发中断后经 irqfd 直接注入 guest，不依赖主机线程转发。队列侧也有类似的批量化设计，驱动把一批描述符登记完毕后只写一次 doorbell，硬件据此批量取走请求，减少 MMIO 次数；每个 VF 拥有自己独立的 doorbell 页与中断向量，彼此互不干扰。
 
-同一条路径也解释了它的代价。报文不再经过主机软件，主机便失去了对数据面的可见性与介入点，无法直接观测某个 VF 的流量，也难以在主机侧对它施加策略，除非借助网卡内部的 eSwitch 与 representor 旁路，这部分留待讲 eSwitch 的章节展开。更难处理的是状态：队列、doorbell 与在途 DMA 都驻留在硬件中，缺乏统一的暂停与序列化接口，虚拟机监控器难以像对待软件设备那样把这些状态完整保存下来，带直通 VF 的虚拟机因此通常无法直接热迁移。性能的来源与管控的缺口相伴而生。
+同一条路径也解释了它的代价。数据面不经过主机软件，主机便失去了对它的可见性与介入点，相关管控需借助 eSwitch 与 representor 旁路，后续讨论 eSwitch 与 representor 的章节会展开。更难处理的是状态：队列、doorbell 与在途 DMA 都驻留在硬件中，缺乏统一的暂停与序列化接口，虚拟机监控器难以像对待软件设备那样把这些状态完整保存下来，带直通 VF 的虚拟机因此通常无法直接热迁移。性能的来源与管控的缺口相伴而生。
 
 ### 2.4 IOMMU、SMMU 与 ATS/PASID
 
@@ -130,14 +131,14 @@ ATS（Address Translation Services）在此之上减少翻译开销。启用后�
 
 PASID（Process Address Space ID）则为 DMA 附带地址空间标识。TLP 中携带的 PASID 让同一个设备可以同时代表多个地址空间发起访问，IOMMU 据此为不同 PASID 选择不同的翻译上下文。在虚拟化与共享虚拟地址（SVA）场景中，PASID 使设备能区分属于不同进程或不同地址空间的访存，从而在单个设备上实现更细粒度的隔离与寻址。三者的分工可以概括为：IOMMU 决定一次 DMA 能否访问某块内存，ATS 让地址翻译结果可在设备侧缓存，PASID 则标明这次访问属于哪个地址空间。页表的具体格式与 TLB 的替换细节不在本章展开。
 
-隔离的粒度由 IOMMU group 决定。IOMMU 以 group 为最小单位建立地址域，同一 group 内的设备只能分配给同一台虚拟机，无法拆分给不同 guest；一个 VF 能否被单独直通，取决于它是否与 PF 及其他 VF 分属不同的 group，而这通常要求 PCIe 拓扑提供 ACS（Access Control Services）支持。PASID 在设备直通中并非隔离所必需——每个 VF 已有独立的地址域，足以把 DMA 限制在 guest 内存内——它的价值主要体现在共享虚拟地址等需要单设备承载多个地址空间的场景。理解这三者的分工，也就理解了直通方案在安全边界上的依赖：不是 VF 本身可信，而是 IOMMU 让不可信的 VF 也只能访问被允许的内存。
+回到隔离粒度：它由 IOMMU group 决定。IOMMU 以 group 为最小单位建立地址域，同一 group 内的设备只能分配给同一台虚拟机，无法拆分给不同 guest；一个 VF 能否被单独直通，取决于它是否与 PF 及其他 VF 分属不同的 group，而这通常要求 PCIe 拓扑提供 ACS（Access Control Services）支持。PASID 在设备直通中并非隔离所必需——每个 VF 已有独立的地址域，足以把 DMA 限制在 guest 内存内——它的价值主要体现在共享虚拟地址等需要单设备承载多个地址空间的场景。理解这三者的分工，也就理解了直通方案在安全边界上的依赖：不是 VF 本身可信，而是 IOMMU 让不可信的 VF 也只能访问被允许的内存。
 
 ### 2.5 可复现观察命令
 
 本节命令用于在具备 SR-IOV 网卡的主机上印证前述概念，属可选的动手环节。命令中的 `<PF>` 需替换为 PF 的网口名（如 `ens1f0`），`<VF BDF>` 需替换为某个 VF 的 PCI 地址（如 `0000:3b:00.2`）。
 
 - `cat /sys/class/net/<PF>/device/sriov_numvfs`：读取该 PF 已启用的 VF 数量；该属性即前述 NumVFs 字段在 sysfs 中的呈现，写入它即可创建或销毁 VF。
-- `ip link show dev <PF>`：查看 PF 网口的链路信息；VF 生效后会以独立网口出现在主机上，可用 `ip link show` 一并列出并与该 PF 对应。
+- `ip link show`：列出 PF、VF 网口及其在 PF 上的 vf 配置行（MAC、VLAN、信任状态等）。
 - `sudo lspci -vv -s <VF BDF>`：查看该 VF 的配置空间，其中可见其 BAR 与 MSI-X 能力；结合 `/sys/bus/pci/devices/<VF BDF>/physfn` 链接，可确认它由哪个 PF 创建。
 
 ## 3. eSwitch、representor 与规则卸载
