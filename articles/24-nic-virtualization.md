@@ -314,11 +314,11 @@ guest 内：
 
 ### 6.1 Scalable Function
 
-SF 是一种比 VF 更轻量的切分单元。它与 VF 的相似之处在于都把 PF 的资源切出一份、独立成可被驱动操作的功能实例，不同之处在于呈现方式不依赖 PCIe。VF 是真正的 PCIe 功能，拥有独立的配置空间、BAR 与 MSI-X 中断表，必须经总线枚举才能出现；SF 则不走这条路径——它不依赖 PF 的 SR-IOV Capability，也不占用 VF 的 BAR 窗口，因而不在 PCIe 总线的枚举空间之内。设备之所以能提供这种切分，是因为切分所需的资源由 PF 在设备内部直接划出，不必为每一个实例伪造一份完整的 PCIe 功能。
+SF 是一种比 VF 更轻量的切分单元。它与 VF 的相似之处在于都把 PF 的资源切出一份、独立成可被驱动操作的功能实例，不同之处在于呈现方式不依赖 PCIe。VF 是真正的 PCIe 功能，拥有独立的配置空间、BAR 与 MSI-X 中断表，必须经总线枚举才能出现；SF 则不走这条路径——它不依赖 PF 的 SR-IOV Capability，也不占用独立的 PCIe BAR 与配置空间，因而不在 PCIe 总线的枚举空间之内。设备之所以能提供这种切分，是因为切分所需的资源由 PF 在设备内部直接划出，不必为每一个实例伪造一份完整的 PCIe 功能。
 
 SF 的创建与销毁由 devlink 发起。在 devlink 的端口模型里，SF 以一个端口的形式建模，其 `flavour` 取值为 `pcisf`；这个端口记录着两样标识：`pfnum` 指明它归属哪个 PF，`sfnum` 则是这个 SF 的编号。创建一条 SF 端口，等同于向 PF 驱动请求切出一份功能资源；销毁它则回收这份资源。编号由使用者给出，驱动据此在设备内定位并分配对应的实例。
 
-创建之后还需激活，SF 才真正生效。激活的实质是让 PF 驱动把这个实例以 auxiliary device 的形式注册到 auxiliary 总线上。auxiliary bus 是一条用于承载「由父设备切出的子设备」的总线，它不要求子设备拥有独立的 PCIe 配置空间，正好契合 SF 这种依附于 PF 的实例。auxiliary device 出现后，对应的驱动按设备名匹配并 probe，向上注册操作系统可见的实体——通常是一个 netdev，具备 RDMA 能力的设备还会同时注册一个 IB 设备。至此 SF 才像一块网卡那样出现在系统里，可被 `ip`、`tc`、OVS 或 RDMA 工具使用。
+创建之后还需激活，SF 才真正生效。激活的实质是让 PF 驱动把这个实例以 auxiliary device 的形式注册到 auxiliary 总线上。auxiliary bus 是一条用于承载「由父设备切出的子设备」的总线，它不要求子设备拥有独立的 PCIe 配置空间，正好契合 SF 这种依附于 PF 的实例。auxiliary device 出现后，对应的驱动按设备名匹配并 probe，向上注册操作系统可见的实体——通常是一个 netdev，具备 RDMA 能力的设备还会同时注册一个 IB 设备。至此 SF 才像一块网卡那样出现在系统里，可被 `ip`、`tc`、OVS 或 RDMA 工具使用。需要强调的是，`devlink port add` 之后端口先以 inactive 状态存在（`devlink port show` 可见），执行 `state active` 后才创建 auxiliary device 并绑定驱动。
 
 SF 名字里的「可扩展」正落在这里。由于不占用 PCIe 总线的枚举空间，SF 的数量不再受 Bus 号、ARI 或 VF Stride 这类拓扑约束的限制，而是按需创建：需要多少就请求多少，用毕即销毁。在容器或 DPU 这类需要大量轻量网络实例的场景里，这一特性比 VF 更合适——VF 的切分粒度受硬件能力与总线拓扑双重制约，而 SF 把数量约束交还给设备自身的资源。也正因如此，SF 常被用作容器网络与 DPU 上虚拟端口的切分单元。
 
@@ -340,17 +340,15 @@ SF 的生命周期依附于 PF。SF 由 PF 驱动在设备内切分，创建与�
 | 驱动绑定路径 | 作为 PCIe 功能被总线枚举，由 PCI 驱动 probe | 以 auxiliary device 注册，由 auxiliary 驱动 probe |
 | 典型场景 | 传统虚拟机直通，一 VF 服务一 guest | DPU 与容器规模切分，数量弹性、随用随建 |
 
-从这张表可以看出，VF 与 SF 并不是同一事物的两个版本，而是针对不同约束的两种切分方式。VF 以「完整的 PCIe 功能」换取通用性：任何能枚举 PCIe 的系统都能直接使用它，代价是每个 VF 都要占用配置空间、BAR 与总线资源，数量因而被总线拓扑卡住。SF 则以「放弃独立 PCIe 呈现」换取数量弹性：它把配置交给 PF 代管、把实例挂在 auxiliary 总线上，省去了 VF 的资源开销与拓扑约束，代价是它只能出现在支持 auxiliary bus 与 devlink 的新式驱动与内核上，适用范围不如 VF 那样普适。选择哪一种，取决于场景更看重通用、可直通的虚拟机，还是规模弹性优先的容器与 DPU 切分。
-
-管理接口的差别也值得单列。VF 的创建数量经 PF 的 `sriov_numvfs` 这类 sysfs 接口一次性设定，其呈现走 PCIe 枚举，配套的工具与运维习惯相对成熟；SF 则完全经 devlink 的端口接口管理，创建、激活、销毁各是一步独立操作，可逐条处理，但对内核与驱动版本的要求更高。二者并不互斥——同一张 PF 可以同时提供 VF 与 SF，按不同使用者的需要各取一份。
+从这张表可以看出，VF 与 SF 并不是同一事物的两个版本，而是针对不同约束的两种切分方式。VF 以「完整的 PCIe 功能」换取通用性：任何能枚举 PCIe 的系统都能直接使用，代价是每个 VF 都占用配置空间、BAR 与总线资源，数量受总线拓扑限制，其创建经 `sriov_numvfs` 这类 sysfs 接口一次性设定，配套工具与运维习惯也相对成熟。SF 则以「放弃独立 PCIe 呈现」换取数量弹性：配置交给 PF 代管、实例挂在 auxiliary 总线上，省去了前者的资源开销与拓扑约束，创建、激活、销毁均经 devlink 端口接口逐步完成，可逐条处理，但只能出现在支持 auxiliary bus 与 devlink 的新式驱动与内核上，适用范围不如 VF 普适。二者并不互斥，同一张 PF 可以同时提供 VF 与 SF。选择哪一种，取决于场景更看重通用、可直通的虚拟机，还是规模弹性优先的容器与 DPU 切分。
 
 ### 6.3 DPU 承载 vSwitch
 
 ![SF、devlink port 与 DPU 承载的 vSwitch](../images/24-nic-virt-dpu-sf.png)
 
-前面讨论的切分与转发，都假设 PF 驱动运行在主机上、eSwitch 由主机配置。DPU 改变了这一分工。DPU 是一块自带处理器与硬件交换单元的设备，主机把它当作网卡使用，而它自身可以运行一套完整的软件栈。于是原先在主机上运行的 Open vSwitch、vRouter 这类转发与控制逻辑，可以整体下沉到 DPU 上运行；主机只保留计算——运行虚拟机、容器与应用——而不必再为每个报文承担转发开销。
+前面讨论的切分与转发，都假设 PF 驱动运行在主机上、eSwitch 由主机配置。DPU 改变了这一分工。DPU 是一块自带处理器与硬件交换单元的设备，主机把它当作网卡使用，而它自身可以运行一套完整的软件栈。于是原先在主机上运行的 Open vSwitch、vRouter 这类转发与控制逻辑，可以整体下沉到 DPU 上运行；主机不再为租户间与出口转发承担逐包开销，自身的协议栈与控制流量仍在主机侧运行。
 
-在这套分工里，DPU 同时管理两侧的端口：一侧是通往外部网络的 uplink，另一侧是面向 host 的端口。host 上的计算实例通过 SF 或 VF 接入 DPU 的 eSwitch，它们的数据面在 DPU 的交换单元内完成转发，控制面则由运行在 DPU 上的 OVS 或 vRouter 定义。SF 在这里扮演切分单元的角色：host 侧每需要一个网络实例，就在 DPU 上创建一个 SF，SF 的 vport 接入 eSwitch，representor 供 DPU 上的控制面下发规则。这与前几章「主机管理 eSwitch」的结构同构，只是管理者从主机移到了 DPU 自身。
+在这套分工里，DPU 同时管理两侧的端口：一侧是通往外部网络的 uplink，另一侧是面向 host 的端口。host 上的计算实例通过 SF 或 VF 接入 DPU 的 eSwitch，它们的数据面在 DPU 的交换单元内完成转发，控制面则由运行在 DPU 上的 OVS 或 vRouter 定义。SF 在这里扮演切分单元的角色：SF 创建在 DPU 暴露给 host 的 PF 上，由该 PF 所在域的 devlink 发起创建，其 vport 与 SF representor 归 eSwitch 所在域（DPU/ECPF）统一编排。这与前几章「主机管理 eSwitch」的结构同构，只是管理者从主机移到了 DPU 自身。
 
 这条分工的关键，在于把「端口」拆成两层来看。对 host 而言，它看到的只是接入 DPU 的 SF 或 VF，以及与之对应的网口；真正决定报文去向的 eSwitch 与规则位于 DPU 一侧，host 既不下发也不持有。对 DPU 而言，它既能看到各 host 端口的 vport 与 representor，又能看到通往外部网络的 uplink，两端都在它的掌控之下，转发策略因而可以在设备内部统一编排。这种集中也带来运维视角的变化：排查一条 host 流量的路径，不再只看主机上的 OVS 流表，而要同时观察 DPU 上的规则与 vport 状态；SF、VF 的端口、representor 与规则都集中在 DPU 的 devlink 与 tc、OVS 接口上。
 
@@ -360,7 +358,7 @@ SF 的生命周期依附于 PF。SF 由 PF 驱动在设备内切分，创建与�
 
 本节命令用于在支持 SF 的网卡（以 mlx5 系列为例）上印证前述概念，属可选的动手环节。命令中的 `<BDF>` 需替换为 PF 的 PCI 地址（形如 `0000:3b:00.0`），`<port>` 需替换为 `devlink port show` 中该 SF 端口的标识，`<N>` 为自行指定的 SF 编号。命令均需 root 权限，且不同内核与驱动版本对 SF 的支持程度不一，实际可用的字段以本机 `devlink` 的输出为准。
 
-- `devlink port add pci/<BDF> flavour pcisf pfnum 0 sfnum <N>`：在指定 PF 上创建一个 SF 端口，`pfnum` 指明所属 PF，`sfnum` 为该 SF 的编号，即前述建模为 `flavour pcisf` 的端口。
+- `devlink port add pci/<BDF> flavour pcisf pfnum 0 sfnum <N>`：在指定 PF 上创建一个 SF 端口，`pfnum` 指明所属 PF，`sfnum` 为该 SF 的编号，即前述建模为 `flavour pcisf` 的端口；若固件或驱动未启用 SF 支持，或资源上限不足，该命令会报错，具体以本机为准。
 - `devlink port function set pci/<BDF>/<port> state active`：激活该 SF，使其以 auxiliary device 形式被枚举并绑定驱动，从而注册出 netdev（或 RDMA 设备）。激活会实际切出并占用硬件资源，应在测试环境执行。
 - `devlink port show`：查看包括 SF 在内的各端口及其类型，确认 SF 端口已创建、归属于哪个 PF。
 - `devlink dev show`：查看设备与辅助设备（auxiliary device）的呈现，确认 SF 激活后对应的 auxiliary 设备是否出现。
