@@ -519,6 +519,58 @@ rep 承载 tc/OVS 规则入口的方式也在注册路径里。`mlx5e_build_rep_
 
 ## 9. 源码：TC flower 规则卸载
 
+前述讨论 eSwitch 与 representor 的章节交代了规则入口：rep 是一个普通 netdev，其 `ndo_setup_tc` 指向 `mlx5e_rep_setup_tc`，规则从此进入驱动。本章沿一条 `tc filter add dev <rep> ingress ... flower ... action ...` 跟读规则从 tc 分类器到固件流表项的全过程，并在末尾交代未命中报文的去向。以 Linux v6.12 为准，代码取自 `en_tc.c`、`en/rep/tc.c`、`eswitch_offloads.c`、`fs_core.c` 与 `fs_cmd.c`；行号随版本可能变动，定位时以函数名为准。
+
+### 9.1 从 tc flower 到驱动回调
+
+![TC flower 卸载调用链](../images/24-nic-virt-code-tc.png)
+
+tc 用户态把命令编码为 netlink 消息，内核的 flower 分类器（`net/sched/cls_flower.c`）据此构造 `flow_cls_offload`，再经 `tcf_block` 对该网口调用 `ndo_setup_tc`，类型为 `TC_SETUP_BLOCK`。对 representor 而言，`ndo_setup_tc` 即 `mlx5e_rep_setup_tc`（`en_rep.c:804` 登记，函数定义见 `en/rep/tc.c:247`）。它先把 `f->unlocked_driver_cb` 置真，再对 `TC_SETUP_BLOCK` 调 `flow_block_cb_setup_simple`，把 `mlx5e_rep_setup_tc_cb`（`en/rep/tc.c:181`）登记为块回调；真正下发规则时，块回调收到 `TC_SETUP_CLSFLOWER`，转调 `mlx5e_rep_setup_tc_cls_flower`（`en/rep/tc.c:132`），在 `FLOW_CLS_REPLACE` 分支进入 `mlx5e_configure_flower`（`en_tc.c:4813`）。
+
+这条入口的 flags 在 rep 侧被固定为 `INGRESS | ESW_OFFLOAD`（`en/rep/tc.c:183`）。原因在方向语义：rep 是 vport 在主机侧的句柄，挂在 rep 入口方向的规则，匹配的是从该 vport 送入 eSwitch 的报文；对 VF rep 而言，就是 guest 由该 VF 发出的上行流量。驱动据此把规则归入 eSwitch 的 tc 表（`get_tc_ht` 在 `ESW_OFFLOAD` 下返回 `rpriv->tc_ht`），并在 `mlx5e_tc_add_flow`（`en_tc.c:4738`）中按 `esw->mode` 分派：switchdev 走 `mlx5e_add_fdb_flow`，否则只作普通网卡的 NIC 卸载（4752-4757）。因此能走到 FDB 的，是 switchdev 下的 rep 规则，这与前述讨论 eSwitch 与 representor 的章节「在 rep 上挂规则即向对应 vport 下发策略」一致。规则最终匹配的源端口，在下发表内由 `mlx5_eswitch_set_rule_source_port`（`eswitch_offloads.c:123`）写入 `in_rep->vport`，方向语义由此落成硬件匹配键。需要说明的是，源端口并非用户可填的 flower 字段，用户侧的匹配键只描述报文本身的特征，源 vport 由驱动依据规则挂在哪个 rep 上补入。
+
+块回调这一层还解释了规则为何按 block 而非按单个网口下发：当多个 rep（例如 LAG 的两个成员）共享同一个 tc block 时，同一条规则会被逐一投递给每个回调，同一 cookie 因而可能被多次提交。`mlx5e_configure_flower` 因此先以 cookie 查重，再通过 `is_flow_rule_duplicate_allowed` 容许非 uplink rep 的重复规则各自记录源网口（4861-4862），既避免重复落表，又保留了每个源设备各一份的语义。块回调只在 block 绑定到该 rep 时建立、解绑时撤销，规则的下发与清理都发生在绑定有效期内。规则的生命周期也系于此：删除走 `mlx5e_delete_flower`，统计走 `mlx5e_stats_flower`，三者以同一 cookie 在 `rpriv->tc_ht` 中定位同一条 flow，软件侧因此始终握有已下发规则的索引。
+
+### 9.2 解析与组织 flow
+
+`mlx5e_configure_flower` 先做外围把关：取 eSwitch 引用（4822）、按 IPsec 与 tc 的互斥关系加锁（4825），再以 cookie 在 tc 表内查重（4832），重复则不重复下发；通过后调 `mlx5e_tc_add_flow`，最终进入 `__mlx5e_add_fdb_flow`（4521）。这一层做三件事。
+
+其一是分配两侧表示。`mlx5e_alloc_flow` 建立 `mlx5e_tc_flow`（软件侧 flow 句柄）与 `mlx5_flow_attr`（下发用属性）；`mlx5e_flow_esw_attr_init` 记录 ingress 侧的 rep 与设备（`esw_attr->in_rep`、`in_mdev`），并选定计数设备。命名空间此时已经确定为 FDB：`mlx5e_get_flow_namespace`（`en_tc.c:635`）对 eswitch flow 返回 `MLX5_FLOW_NAMESPACE_FDB`，之后的匹配键与动作都按 FDB 编码。
+
+其二是解析匹配键。`parse_cls_flower`（3150）把 flower 的匹配字段逐项翻译进 `mlx5_flow_spec` 的匹配值与掩码——MAC、以太类型、VLAN、IPv4/IPv6、传输层端口、隧道内外层等——同时得到 outer/inner 两层匹配深度。匹配键之外，conntrack 相关的匹配由 `mlx5_tc_ct_match_add` 补充。
+
+其三是解析动作。`parse_tc_fdb_actions`（4266）先 `flow_action_supported` 校验动作集合，再 `parse_tc_actions` 把每个动作翻译为硬件动作与目的端口：`mirred` redirect 落成目的 vport 或转发表，drop、VLAN、封装/解封装、改写、计数等分别置位 `attr->action` 或对应字段。随后校验内部端口（OVS）规则的目的数量限制，并由 `actions_match_supported` 最终裁定是否可卸载。至此一条规则被拆成「匹配键 + 动作 + 目的」三段，分别存进 spec 与 attr。
+
+匹配键与动作之外，还有一层来源校验。`parse_cls_flower` 在 eswitch flow 上取出 `rpriv->rep`，若非 uplink rep 且 eSwitch 设置了 inline 模式，则要求匹配深度不低于该模式，否则拒绝（3175-3181）——因为 VF 的 vport 无法在硬件内补齐更深的解析，规则要么在入口处一次解析到位，要么只能退回软件。这一限制约束的是「这条规则能否在本 vport 上真正于硬件生效」，与动作是否合法是两重独立的校验。
+
+回到 `mlx5e_tc_add_fdb_flow`（1903），它做命名空间与优先级的边界检查：chain 与 prio 必须落在 esw chains 支持的范围内（`mlx5_chains_get_chain_range`、`mlx5_chains_get_prio_range`），越界返回 `-EOPNOTSUPP`；再处理隧道解封装、OVS 内部端口等特殊情形，最后依 flow 是否带 `SLOW` 标志决定走上文两条下发分支中的一条（2013-2016）。
+
+### 9.3 下发到硬件流表
+
+普通规则经 `mlx5e_tc_offload_fdb_rules`（1453）下发。该函数本身很薄：若 attr 带 `MLX5_ATTR_FLAG_SLOW_PATH`，直接交 `mlx5_eswitch_add_offloaded_rule`；否则经 `mlx5e_tc_rule_offload`（487）——在 switchdev 下同样收敛到 `mlx5_eswitch_add_offloaded_rule`——并在需要 split（一条规则同时转发到多个目的）时额外调 `mlx5_eswitch_add_fwd_rule` 建镜像转发表。可见无论快慢，真正落表的入口都是 `mlx5_eswitch_add_offloaded_rule`（`eswitch_offloads.c:659`）。
+
+该函数先校验模式为 `MLX5_ESWITCH_OFFLOADS` 且支持 VLAN 动作，再把 attr 中的动作译成 `mlx5_flow_act`（VLAN push、modify header、计数等），把目的端口译成 `mlx5_flow_destination` 数组（`esw_setup_dests`：vport 目的、转发表目的、counter），并把源端口写进匹配键。随后选择 FDB 表：规则指定了 chain 与 prio 的，取 esw chains 中对应的表（`mlx5_chains_get_table`）；否则用 `attr->ft` 指向的专用表。选定后调 `mlx5_add_flow_rules`（`fs_core.c:2418`）。若规则的转发目的需要先做隧道封装或二层改写，驱动还会在目的端口前挂一张临时表（term table），先改写再转发；这部分由 `mlx5_eswitch_termtbl_required` 判定后改走 `mlx5_eswitch_add_termtbl_rule`，其最终落表仍经 `mlx5_add_flow_rules`。
+
+`mlx5_add_flow_rules` 转到 `_mlx5_add_flow_rules`（2303），这一层是软件侧的流表模型：先 `build_match_list` 在该表内找出所有匹配条件被本条规则覆盖的流组（flow group）；找得到就并入已有组，找不到则 `alloc_auto_flow_group` 新建一个组、`alloc_fte` 新建表项，再由 `add_rule_fg`（1959）→ `add_rule_fte`（1699）落定。最后经 `root->cmds->create_fte`/`update_fte` 调到 `mlx5_cmd_set_fte`（`fs_cmd.c:515`），以 `MLX5_CMD_OP_SET_FLOW_TABLE_ENTRY` 命令把表项写进固件。命令里带表 ID、流组 ID、流索引、匹配值与掩码、动作与目的，固件据此把这条 FTE 装进对应流表。到这一步，一条 flower 规则彻底变成硬件流表中的一行。
+
+这里有两级抽象需要区分。流组（flow group）是一组共享相同匹配能力、在表内占据连续索引区间的表项容器；表项（FTE）才是承载具体匹配值与动作的一行。`_mlx5_add_flow_rules` 先在已有组中寻找能容纳本规则的组，找不到才新建。组按匹配的具体程度排定优先级，越具体的组越靠前；匹配时依组序尝试，落在第一个能容纳该报文的组。因此硬件匹配并非逐条线性查找，而是先在表内按组的区间定位、再在组内匹配具体表项。这也是同一张表在规则增多时不会退化为逐条比较的原因。
+
+FDB 的优先级链是理解「装到哪里」的关键。一张 FDB 被划分为若干优先级的表：`FDB_TC_OFFLOAD`、`FDB_FT_OFFLOAD`、`FDB_TC_MISS`，再到 `FDB_SLOW_PATH`（`include/linux/mlx5/fs.h:116-125`；slow_fdb 表即按 `FDB_SLOW_PATH` 建立，`eswitch_offloads.c:1883`）。tc 规则的 chain/prio 映射到这串表上的若干级：同一张表内，组的匹配越具体优先级越高；一张表没有命中时按优先级落到下一张。规则沿链装入后，从 vport 进入 eSwitch 的报文按优先级逐级匹配，首个命中即执行其动作。这一结构把控制面的 chain/prio 语义映射为硬件可逐级退让的表链，也是 slow path 得以存在的前提。
+
+### 9.4 未命中与 slow path
+
+未命中任何快路径表项的报文，最终落到 slow_fdb 的 miss 组。该组由 `esw_create_miss_group`（`eswitch_offloads.c:1785`）建立，按目的 MAC 的某一位匹配，容纳 `MLX5_ESW_MISS_FLOWS` 条表项；组内规则由 `esw_add_fdb_miss_rule`（1353）添加，动作是转发到 `esw->manager_vport`，即管理该 eSwitch 的主机侧 vport。于是未命中的报文被硬件定向到主机，进入内核协议栈与软件数据面（OVS datapath 或 rep 的软件路径），由软件决定去向。这正是前述讨论 eSwitch 与 representor 的章节所述「未命中走慢路径」的代码落点。
+
+慢路径有两种触发。其一是上述「找不到任何规则」的自然未命中，报文落在 slow_fdb 的 miss 组。其二是规则本身暂不可快转发：当规则带有封装动作、但下一跳邻居尚未解析时，动作解析会置 `SLOW` 标志，`mlx5e_tc_add_fdb_flow` 改走 `mlx5e_tc_offload_to_slow_path`（1497），把这条规则的目的事先指向 slow_fdb（`esw_setup_slow_path_dest`，`eswitch_offloads.c:254`），报文因此先交给软件处理封装。待邻居就绪，驱动重新下发为正常快路径规则（reoffload 路径），此后同类报文在硬件内直接转发。两种触发导向同一结果：首包进软件，后续进硬件。
+
+软件的介入不止于兜底。报文被 miss 组送到管理 vport 后，由主机上的软件交换逻辑（如 OVS datapath）或 rep 的协议栈处理：软件在首包上完成查表、学习与决策，并据结果向驱动下发一条 flower 规则；驱动成功装表后，后续同流报文在到达慢路径之前就被快路径表项命中，不再上交主机。软件也未命中任何规则的报文，则按该 vport 的正常协议栈路径处置。慢路径因此是「规则尚未覆盖」时的通用出口，而非某条规则的固定归宿。
+
+规则是否真的进了硬件，由 tc 核心的 in_hw 标记表达，这一标记并非驱动直接写入。驱动对一次 `FLOW_CLS_REPLACE` 只要返回 0，即表示卸载成功；tc 核心在 `tc_setup_cb_add` 中统计块回调的成功次数（`net/sched/cls_api.c:3648`），只要 ok_count 大于零，就在 `tc_cls_offload_cnt_update`（3560）里置 `TCA_CLS_FLAGS_IN_HW`，并使 `TCA_FLOWER_IN_HW_COUNT` 加一。查询规则时 in_hw 为真，即表示至少被一个驱动回调接受、已装入硬件。若驱动返回错误而规则未带 skip_sw，tc 仍把规则保留在软件数据面，此时 in_hw 为假，报文只能走慢路径；若规则带 skip_sw，软件侧本就不装，卸载失败即整条规则失败。进入 mlx5 前还有一道门：`mlx5e_tc_add_flow` 先调 `tc_can_offload_extack`（`en_tc.c:4749`），网口未开启卸载或规则带 skip_hw 时直接返回 `-EOPNOTSUPP`。in_hw 因此如实区分了「软件已接受」与「硬件已执行」，也解释了为何同一条流在规则下发前后会经历从慢路径到快路径的切换：in_hw 置位、且规则目的不再是 slow_fdb 时，命中报文才真正绕开主机。对多个 rep 共享同一 block 的场景，in_hw_count 记录的是成功接受该规则的设备数，同一规则在不同 rep 上可能有不同的归属。
+
+### 9.5 小结
+
+把这一章收拢：一条 tc flower 规则经 representor 的 `ndo_setup_tc` 进入 `mlx5e_configure_flower`，解析为匹配键、动作与目的三段，经 `mlx5e_tc_add_fdb_flow` 做命名空间与优先级校验，由 `mlx5e_tc_offload_fdb_rules` 收敛到 `mlx5_eswitch_add_offloaded_rule`，选定 FDB 表后交给 `mlx5_add_flow_rules`，最终以 `SET_FLOW_TABLE_ENTRY` 命令写进固件流表。未命中的报文由 slow_fdb 的 miss 组转交管理 vport、上报主机软件；规则下发成功并以 in_hw 标记确认后，命中报文便在硬件内直接转发。这正对应「控制面在软件、数据面在硬件」的分工：软件持有并编译策略，硬件按流表逐包转发；两者的接缝是一条条被翻译成 FTE 的规则，慢路径只是这条接缝尚未接上时的兜底。
+
 ## 10. 源码：vDPA 数据面
 
 ## 11. 源码：guest RDMA 与 SF 的设备模型
