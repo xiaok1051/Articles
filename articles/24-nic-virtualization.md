@@ -448,6 +448,75 @@ dev->coredev_type = id->driver_data & MLX5_PCI_DEV_IS_VF ?
 
 ## 8. 源码：eSwitch 模式切换与 representor 注册
 
+前述讨论 eSwitch 与 representor 的章节说明，模式切换改变的是转发决策的归属：legacy 由硬件按默认规则转发，switchdev 把策略交给主机软件。本章沿 `mlx5_core` 跟读这一划分在内核中的落点：一条 devlink 命令如何进入驱动，切换时为何要先拆旧模式再建新模式，以及 representor 在何处被注册、如何与 vport 绑定。先交代一处与旧版本不同之处：v6.12 中并不存在 `mlx5_eswitch_mode_set` 这一函数，devlink 的 ops 仍在 `devlink.c` 的 `mlx5_devlink_ops` 中登记 `.eswitch_mode_set = mlx5_devlink_eswitch_mode_set`（`devlink.c:321`），但函数体位于 `eswitch_offloads.c`（`eswitch_offloads.c:3734`），由它直接编排「关旧模式、开新模式」，再分别落到 `mlx5_eswitch_disable_locked` 与 `esw_offloads_start`/`esw_offloads_stop`。以下以 Linux v6.12 为准，代码取自 `devlink.c`、`dev.c`、`eswitch.c`、`eswitch_offloads.c`、`en_rep.c`、`esw/legacy.c`、`esw/devlink_port.c` 与 `sf/devlink.c`；行号随版本可能变动，定位时应以函数名为准。
+
+### 8.1 从 devlink 到驱动的模式切换
+
+![eSwitch 模式切换与 representor 注册调用链](../images/24-nic-virt-code-rep.png)
+
+`devlink dev eswitch set pci/<BDF> mode switchdev` 由 devlink 的 generic netlink 接口接收，核心按 devlink 实例找到驱动注册的 `devlink_ops`，调用其中的 `eswitch_mode_set`。mlx5 的挂接点在 `mlx5_devlink_ops`（`devlink.c:321`），函数体为 `mlx5_devlink_eswitch_mode_set`（`eswitch_offloads.c:3734`）。
+
+进入函数后先做参数与环境校验。固件正在复位时拒绝并返回 `-EBUSY`（3745-3748），因为此时设备状态不可依赖；`esw_mode_from_devlink`（3628）把 devlink 的 `DEVLINK_ESWITCH_MODE_LEGACY` 与 `DEVLINK_ESWITCH_MODE_SWITCHDEV` 映射为内部的 `MLX5_ESWITCH_LEGACY` 与 `MLX5_ESWITCH_OFFLOADS`，其余取值返回 `-EINVAL`（3750-3751）；Socket Direct 多 PF 形态下禁止切到 switchdev（3753-3757），此时 uplink 由多个 PF 共享，rep 语义不成立。随后先 `mlx5_lag_disable_change` 停掉 LAG 变更（3759），再 `mlx5_esw_try_lock` 尝试独占 eSwitch（3760），失败即 `-EBUSY`；若目标模式与当前一致则直接返回（3768）；有 IPsec SA 或策略占用（`num_block_mode` 非零）时拒绝（3771-3776）。
+
+校验通过后，函数先把目标模式写进 `MLX5_PRIV_FLAGS_SWITCH_LEGACY` 标志：切 legacy 置位、切 offloads 清除（3781-3784）。该标志并不决定 eSwitch 的实际模式，而是告诉 rep 卸载路径「这是模式切换、不是驱动卸载」——`mlx5e_vport_uplink_rep_unload` 据此决定是否注销 uplink netdev（`en_rep.c:1536`）。接着无条件调用 `mlx5_eswitch_disable_locked` 拆除旧模式（3785），再按目标分派：switchdev 走 `esw_offloads_start`（3793），legacy 走 `esw_offloads_stop` 并 `mlx5_rescan_drivers`（3795-3796）。这里用的是 `_locked` 变体而非 `mlx5_eswitch_disable`：后者在拆除后会把 `esw->mode` 置为 legacy（`eswitch.c:1662-1671`），而模式切换需要由 start/stop 自己设定新模式，不能先被改写；LAG 的停与启也由本函数成对完成（3759、`enable_lag` 标签 3806-3807）。
+
+`mlx5_esw_try_lock` 的返回值兼作「取锁结果」与「当前模式」：它取 eSwitch 的 `mode_lock` 写锁，成功时返回 `esw->mode`，失败返回负值（3760-3765）。取到锁后函数把 `eswitch_operation_in_progress` 置真并释放写锁（3778-3779），使耗时的拆除与重建不再持有 `mode_lock`，同时让其它配置路径依据该标记避让；重建结束再取锁清标记（3801-3803），最后经 `enable_lag` 恢复 LAG。目标模式与当前相同时之所以直接返回（3768），是为了让重复执行同一条命令保持幂等，也避免一次无意义的流量中断。
+
+两种模式对驱动的意义，一在 rep 是否注册，一在转发策略由谁决定，后者落到代码上即 legacy FDB 与 offloads FDB 两套对象。legacy 下 `esw_legacy_enable`（`esw/legacy.c:218`）建立固定的 legacy 表并按默认规则启用各 vport；switchdev 下 `esw_offloads_enable`（`eswitch_offloads.c:3517`）建立卸载用的 FDB、steering 与代表各 vport 的 rep。rep 只在 switchdev 存在还体现在设备模型层：`eth-rep` auxiliary device 的支持判定 `is_eth_rep_supported` 要求 `is_mdev_switchdev_mode` 为真（`dev.c:43-54`、`include/linux/mlx5/eswitch.h:211`），因此只有 switchdev 下才会生成该 aux device 并绑定 `mlx5e_rep` 驱动，legacy 下 rep 驱动根本不出现。就连 vport 的链路状态也随模式易主：legacy 把它置为 `AUTO`，由硬件按默认规则决定（`esw/legacy.c:228-229`）；offloads 把它置为 `DOWN`，由 rep 在 `ndo_open` 时把 vport 的 admin state 置为 UP 并打开 carrier（`eswitch_offloads.c:3560-3564`、`en_rep.c:688-692`）。驱动职责的差异由此落到实体上：legacy 只准备 vport 与默认表，switchdev 额外注册 rep，把策略与链路状态的控制入口一并交给主机软件。
+
+### 8.2 先关旧模式，再开新模式
+
+`mlx5_eswitch_disable_locked`（`eswitch.c:1633`）先向 eSwitch 的使用者发出「即将离开」通知（1640），再注销 EQ notifier 与事件处理器（1642-1643），保证拆除过程中不再收到 vport 事件。若 FDB 已建立，清标志后按 `esw->mode` 调用 `esw_offloads_disable` 或 `esw_legacy_disable`（1649-1655），最后销毁 rate node（1658-1659）。注意此时 `esw->mode` 仍是旧值，因为新模式要等 start/stop 才写入，所以这里拆除的正是旧模式的对象。offloads 分支的 `esw_offloads_disable`（`eswitch_offloads.c:3616`）顺序为：先 `mlx5_eswitch_disable_pf_vf_vports` 逐个卸载 PF、VF、EC-VF vport 的 rep 并停用 vport，再卸载 uplink rep（3618-3619），随后撤 vport metadata、销毁 steering 表、释放映射与 metadata、停用 RoCE（3620-3624）。也就是说，VF 与 uplink 的 representor netdev 在切模式的第一步就被注销，规则所依附的 steering 表随后整体销毁；这正是前述讨论 eSwitch 的章节所说「切换会打断在途流量」的源码依据。在单个 vport 上，`mlx5_eswitch_unload_vport` 同样是先 `mlx5_esw_offloads_unload_rep` 再 `mlx5_esw_vport_disable`（`eswitch.c:1122-1126`），先摘 netdev、后关 vport，避免规则仍指向一个正在关闭的 vport，这也与注册时先开 vport、再建 rep 的顺序相反。
+
+legacy 一侧的拆除由 `esw_legacy_disable`（`esw/legacy.c:237`）完成：先 `mlx5_eswitch_disable_pf_vf_vports` 关掉 PF 与各 VF 的 vport，再删除 `mc_promisc` 相关的 uplink 规则与 VEPA 规则，最后销毁 legacy FDB 与 legacy 表（241-247）。两条分支的共同点是先撤外部可见的接口（rep netdev 或 vport），再销毁内部表结构，顺序与注册相反。
+
+拆除完成后才开新模式。switchdev 分支先检查是否有活跃的 devlink trap，有则拒绝（3787-3792），再进 `esw_offloads_start`（2333）：它先把 `esw->mode` 置为 `MLX5_ESWITCH_OFFLOADS`（2338），再调 `mlx5_eswitch_enable_locked`（2339）。后者在 FDB 能力校验、ACL namespace 初始化与 VF 数量更新之后按模式分派；offloads 分支先 `mlx5_rescan_drivers`（`eswitch.c:1512`）按新模式增减 aux device，创建（或重建）`eth-rep` 并让 `mlx5e_rep_probe` 注册 rep ops，再调用 `esw_offloads_enable`（1513）。`esw_offloads_enable`（`eswitch_offloads.c:3517`）依次启用 RoCE、初始化 metadata、建立 steering，再把各 VF vport 的 link state 置为 down（3560-3564），随后加载 uplink rep（3566-3567，源码注释要求它必须先加载），最后 `mlx5_eswitch_enable_pf_vf_vports` 加载 PF 与各 VF 的 vport 及 rep（3571）。
+
+不能原地切换，原因在对象依赖。rep 是 offloads 模式的产物，legacy 下不存在；steering 表、vport metadata 与 RoCE 状态都绑定在 offloads 模式上；vport 在两种模式下的事件集也不同，legacy 用 `MLX5_LEGACY_SRIOV_VPORT_EVENTS`，offloads 用 `MLX5_VPORT_UC_ADDR_CHANGE`。这些对象无法在保留旧模式的前提下逐项改写，只能整体拆除再按新模式的依赖顺序重建。
+
+失败回退按层展开。`esw_offloads_start` 若 `mlx5_eswitch_enable_locked` 失败，把 `esw->mode` 退回 legacy 并 `mlx5_rescan_drivers` 撤掉刚建的 rep aux device，然后返回错误（2340-2345）；`enable_locked` 自身在失败时注销 notifier 并清理 ACL namespace（`eswitch.c:1531-1534`）；`esw_offloads_enable` 的各个 `err_*` 标签则按相反顺序撤销 steering、metadata 与 RoCE（3577 起）。需要说明的是，这条回退只把 `esw->mode` 改回 legacy 并移除 rep，并不重建 legacy FDB——旧表已在 `disable_locked` 中拆除。因此 switchdev 失败后设备处于 legacy 模式但转发并未恢复，需重新下发模式设置或重载驱动；回退保证的是不停留在 offloads 的半建状态，而非转发不中断。反向切回 legacy 由 `esw_offloads_stop`（3596）负责：先把 `esw->mode` 置为 legacy（3601）；若本机不是 PF 或未启用 SR-IOV，则无需 legacy FDB，直接返回（3606-3607）；否则以 `MLX5_ESWITCH_IGNORE_NUM_VFS` 调 `enable_locked` 重建 legacy 表（3609）。返回后 devlink 侧再 `mlx5_rescan_drivers`（3796），删除 `eth-rep` aux device、解绑 rep 驱动。可见「关」与「开」并非对称的两个函数，而是一条依次执行的流水线：先由 `_locked` 拆除旧对象，再由 start/stop 建立新对象，失败则把模式字段回落到 legacy。
+
+这与 VF 使能时走的入口需区分开。`mlx5_eswitch_enable`（`eswitch.c:1545`）供 VF 数量变化与驱动加载调用：FDB 尚未建立时它才走完整的 `enable_locked`，已建立时只按增量 `mlx5_eswitch_load_vf_vports` 增减 VF vport（1564-1577），并不重建整张表。模式切换要换掉的是整套对象，不能走增量路径，因此 devlink 回调直接使用 `_locked` 与 offloads 的 start/stop。
+
+### 8.3 representor 的注册
+
+需要先更正一个按旧版本形成的印象：v6.12 中没有 `mlx5e_rep_register_vport_reps` 这一函数，rep 的注册拆成了「注册 ops」与「按 vport 实例化 netdev」两步。
+
+第一步发生在 `eth-rep` auxiliary driver 的 probe。`mlx5e_rep_driver` 的 id 表匹配 `mlx5_core.eth-rep`（`en_rep.c:1791-1794`），probe 为 `mlx5e_rep_probe`（1769），它只做一件事：`mlx5_eswitch_register_vport_reps(esw, &rep_ops, REP_ETH)`（1777）。`mlx5_eswitch_register_vport_reps`（`eswitch_offloads.c:4072`）把 `rep_ops` 存进 `esw->offloads.rep_ops[REP_ETH]`，并遍历所有 rep，对「应当有 rep」的 vport 把其 ETH 状态置为 `REP_REGISTERED`（4082-4086）；`mlx5_eswitch_vport_has_rep`（4058）排除非 ECPF 管理者的 host PF 等不应有 rep 的 vport。此时还没有任何 rep netdev 被创建。
+
+`rep_ops` 含四个回调：`load`、`unload`、`get_proto_dev` 与 `event`（`en_rep.c:1762-1767`），分别负责按 vport 建/拆 netdev、把 netdev 作为协议设备暴露、以及在多 PF 配对等事件中维护 rep 间的发送队列。注册 ops 只提供能力，真正调用仍由模式运行时决定，这正是把注册拆成两步的原因：`eth-rep` 驱动可以在不关心 vport 数量的情况下提供统一实现，rep 的多寡则随 VF、SF 变化由 eswitch 侧按需加载。
+
+第二步由模式启用触发。`mlx5_esw_offloads_rep_load`（2544）对指定 vport 的每种 rep 类型调用 `__esw_offloads_load_rep`（2514），后者以 `cmpxchg` 把状态从 `REP_REGISTERED` 推为 `REP_LOADED`，再调用 `rep_ops->load`（2517-2519）。`rep_ops.load` 即 `mlx5e_vport_rep_load`（`en_rep.c:1763`、1610）。它按 vport 分成两条路。
+
+其一是 uplink。`mlx5e_vport_uplink_rep_load`（1498）不新建 netdev，而是取出已有的 uplink 网口（`mlx5_uplink_netdev_get`），用 `mlx5e_netdev_change_profile` 把它切换到 uplink representor profile（1510）。这样 uplink rep 沿用原网口的名字与 ifindex，切回 legacy 时再切回 NIC profile，网口的连续性得以保持。
+
+其二是 VF 与 SF。`mlx5e_vport_vf_rep_load`（1543）新建 netdev：`mlx5e_create_netdev`、`mlx5e_build_rep_netdev`（1561）、profile init、`mlx5e_attach_netdev`；随后取该 vport 的 devlink port，用 `SET_NETDEV_DEVLINK_PORT` 把 netdev 与之绑定（1584），最后 `register_netdev`（1588）。SF 走同一分支，区别只在 vport 的来源与 devlink port 的属性：VF 用 `devlink_port_attrs_pci_vf_set`（`esw/devlink_port.c:47`）记录 pfnum 与 VF 编号，SF 用 `devlink_port_attrs_pci_sf_set`（119）记录 pfnum 与 sfnum，建立入口分别是 `mlx5_esw_offloads_pf_vf_devlink_port_init`（59）与 `mlx5_esw_offloads_sf_devlink_port_init`（122）。SF 的情形还多一层约束：devlink 在创建 SF 端口时就要求设备已处于 switchdev（`sf/devlink.c:319-323`），因此 SF 及其 rep 不会在 legacy 下出现，这与前述讨论 SF 时所说「SF 接入同一套 eSwitch」的前提一致。
+
+netdev 与 vport 的绑定有两处。其一在驱动内部：`rpriv->rep = rep`，rep 上记录 `vport`，后续从 netdev 取到 rep 即可定位 vport。其二在设备模型层：netdev 经 `SET_NETDEV_DEVLINK_PORT` 绑定到对应 devlink port，`ip link` 中 `pf0vf0`、`pf0sf0` 一类的名字通常由这组 devlink port 属性派生，经 udev 重命名得到。rep 与 vport 因此一一对应：rep 是 vport 在主机侧的可寻址句柄，移除 rep 只是撤去句柄，vport 仍随 VF、SF 的存在而存在。
+
+谁来触发第二步，决定了 rep 的数量与时机。`esw_offloads_enable` 先加载 uplink rep（3566-3567），再 `mlx5_eswitch_enable_pf_vf_vports`（`eswitch.c:1291`）按需加载 PF、ECPF、EC-VF 与 VF 的 vport。VF 的入口是 `mlx5_eswitch_load_vf_vports`（1227），逐个调用 `mlx5_eswitch_load_pf_vf_vport`（1128）：先 `mlx5_esw_offloads_init_pf_vf_rep` 建 devlink port，再 `mlx5_eswitch_load_vport`（1102），后者先 `mlx5_esw_vport_enable` 打开 vport，再 `mlx5_esw_offloads_load_rep`（1111）实例化 rep。SF 的入口是 `mlx5_eswitch_load_sf_vport`（1164），同样在建好 SF devlink port 后走 `load_vport`（1175-1179）。于是 rep 的集合始终跟随 vport：VF 增加或 SF 创建就多一个 rep，反之注销。legacy 下同一条路径并未改道，只是两处 rep 入口以模式判断提前返回：`mlx5_esw_offloads_init_pf_vf_rep` 与 `mlx5_esw_offloads_load_rep` 都在 `esw->mode != MLX5_ESWITCH_OFFLOADS` 时返回 0（`eswitch_offloads.c:2578-2579`、2608-2609），vport 照常启用，rep 与 devlink port 却不建立。关键判断如下：
+
+```c
+int mlx5_esw_offloads_load_rep(struct mlx5_eswitch *esw, struct mlx5_vport *vport)
+{
+	int err;
+
+	if (esw->mode != MLX5_ESWITCH_OFFLOADS)
+		return 0;
+	...
+}
+```
+
+（`eswitch_offloads.c:2604-2609`）这一处提前返回，正是「legacy 无 representor」在代码中的确切落点：vport 的启用逻辑两种模式共用，是否把它映射为 rep 由模式决定。
+
+rep 承载 tc/OVS 规则入口的方式也在注册路径里。`mlx5e_build_rep_netdev`（`en_rep.c:882`）在 `CONFIG_MLX5_CLS_ACT` 下为 netdev 打开 `NETIF_F_HW_TC`（895），并装配 rep 专用的 `netdev_ops`，其中 `ndo_setup_tc` 指向 `mlx5e_rep_setup_tc`（804）。规则从 rep 的 ingress 方向进入，经 `ndo_setup_tc` 落到驱动，再翻译为设备侧流表，作用于该 rep 所绑定的 vport；规则安装的具体路径留待讲 TC flower 的一章展开。
+
+注销是注册的逆序，且分两段。`esw_offloads_disable` 先 `mlx5_eswitch_disable_pf_vf_vports` 经 `mlx5_eswitch_unload_vport` 注销 VF 的 rep netdev，再卸载 uplink rep（`eswitch_offloads.c:3618-3619`）；uplink rep 的卸载依据 `MLX5_PRIV_FLAGS_SWITCH_LEGACY` 决定是否 `unregister_netdev`，模式切换时保留 netdev 只切回 NIC profile（`en_rep.c:1534-1538`）。SF 的 rep 不走这条路径，它在 SF 端口被删除时经 `mlx5_eswitch_unload_sf_vport`（`eswitch.c:1190`）调用同一个 `mlx5_eswitch_unload_vport` 拆除（1198）。随后 `mlx5_rescan_drivers` 删除 `eth-rep` aux device，`mlx5e_rep_remove`（1781）再调 `mlx5_eswitch_unregister_vport_reps`（1788）把各 rep 状态清回 `REP_UNREGISTERED`。两段分别对应「实例」与「ops」：前者拆 netdev 与 devlink port，后者撤掉 provider 的注册。
+
+### 8.4 小结
+
+模式切换改变的是控制权归属，而非数据路径本身。legacy 下 `esw_legacy_enable` 建一套默认 FDB，vport 按硬件默认规则转发，rep 的初始化与加载都被模式判断提前挡掉；switchdev 下驱动重建 offloads FDB 与 steering，注册 uplink、VF、SF 的 rep，把每个 rep 绑定到 vport 与 devlink port，策略入口由此交给 `tc` 与 OVS。切换之所以要「先关后开」，是因为两种模式的对象集与依赖不同，必须整体拆除再按顺序重建，失败则把模式字段回落到 legacy，转发需重新使能方才恢复。驱动在这条链条上只负责执行：策略由主机软件写入 rep，驱动把它翻译为硬件流表，转发仍在硬件内完成。这与前述讨论 eSwitch 与 representor 的章节对控制权归属的划分一致，也为随后讲规则卸载的一章留下接口——rep 提供了入口，规则如何被翻译与装入设备，是下一章的内容。
+
 ## 9. 源码：TC flower 规则卸载
 
 ## 10. 源码：vDPA 数据面
