@@ -573,6 +573,52 @@ FDB 的优先级链是理解「装到哪里」的关键。一张 FDB 被划分�
 
 ## 10. 源码：vDPA 数据面
 
+前述讨论 vDPA 与热迁移的章节把 vDPA 概括为「virtio 前端在软件、数据面在硬件」：guest 看到的是标准 virtio 设备，硬件则直接读写 virtqueue。本章沿设备创建、virtqueue 建立、门铃与中断三条路径，跟读这一分工在源码中的落点，说明内核与 vhost-vdpa 只承担初始化与通知，数据面的报文不经过主机软件。以 Linux v6.12 为准，代码取自 `drivers/vdpa/vdpa.c`、`drivers/vdpa/mlx5/net/mlx5_vnet.c`、`drivers/vdpa/mlx5/core/resources.c`、`drivers/vhost/vdpa.c` 与 `drivers/vhost/vhost.c`；行号随版本可能变动，定位时以函数名为准。
+
+### 10.1 设备创建：从 mgmtdev 到 vdpa device
+
+![vDPA 数据面调用链](../images/24-nic-virt-code-vdpa.png)
+
+vDPA 设备由用户态显式创建，入口是 `vdpa dev add` 携带的 netlink 消息。vDPA 的 generic netlink 族把 `VDPA_CMD_DEV_NEW` 的 doit 指到 `vdpa_nl_cmd_dev_add_set_doit`（`vdpa/vdpa.c:595`）。该函数先把 MAC、MTU、最大队列对数与特性位等属性解析进 `vdpa_dev_set_config`，凡涉及网络属性的请求还要求 `CAP_NET_ADMIN`（660-661）。随后在 `vdpa_dev_lock` 下调用 `vdpa_mgmtdev_get_from_attr`（439），按消息中的 bus 与 device 名在全局 mgmtdev 链表里查找匹配的管理设备，再将其能力位与请求逐项比对，最终调用 `mdev->ops->dev_add(mdev, name, &config)`（698）。比对发生在两处：`vdpa_nl_cmd_dev_add_set_doit` 要求请求的属性位落在 mgmtdev 的 `config_attr_mask` 之内（672，掩码由 `mlx5v_probe` 在 4094 处按硬件能力设定），越界即返回 `-EOPNOTSUPP`；`mlx5_vdpa_dev_add` 内再对 `supported_features`（4100）与请求特性取交集。二者共同构成「用户想要」与「硬件能给」之间的收缩。
+
+这里需要区分「管理设备」与「vDPA 设备」两级对象。mgmtdev 表示「谁有能力创建某个类别的 vDPA 设备」，是底层物理设备的能力抽象，由驱动在探测时经 `vdpa_mgmtdev_register`（337）注册进链表，本身不是可用的 virtio 设备；`dev_add` 回调返回后，才真正产生一个挂到 vDPA 总线上的 vdpa device，供 `/dev/vhost-vdpa` 使用。换言之，mgmtdev 是工厂，vdpa device 是按其能力生产出的产品。
+
+mlx5 的实现说明这套抽象落在哪种总线之上。`mlx5v_driver`（`mlx5_vnet.c:4139`）是一个 auxiliary 驱动，其 id 表匹配 `MLX5_ADEV_NAME ".vnet"`（4132），即 mlx5 core 为 PF 或 SF 创建的 `vnet` 辅助设备；它的 `probe`（`mlx5v_probe`，4078）取得该辅助设备承载的 `mlx5_core_dev`，构造 `mlx5_vdpa_mgmtdev`，登记 `mdev_ops` 与 `mlx5_vdpa_ops`，再调 `vdpa_mgmtdev_register`（4110）。因此 mlx5 的 vDPA 不以某个 PCI function 为宿主，而是附着在 SF 的辅助设备上——这与前述讨论 DPU 与 SF 的章节所述「SF 作为可组合设备单元」的模型一致：mgmtdev 的宿主是 SF，vdpa device 是它派生出的 virtio 实例。`mdev_ops` 除 `dev_add`/`dev_del` 外还提供 `dev_set_attr`（`mlx5_vdpa_set_attr`），用于在不重建设备的前提下更新 MAC 等可调属性。
+
+`mlx5_vdpa_dev_add`（`mlx5_vnet.c:3817`）承担生产。它先校验配置特性必须同时含 `VIRTIO_F_VERSION_1` 与 `VIRTIO_F_ACCESS_PLATFORM`（3847-3848），并要求硬件支持 split 队列，据此确定最大队列数（数据队列成对，另加一个控制队列）。随后 `vdpa_alloc_device`（3878）分配 `mlx5_vdpa_net` 与内嵌的 `vdpa_device`，置 `mvdev->mdev` 指向底层 `mlx5_core_dev`，分配中断向量池与传输域等资源，最后置 `mvdev->vdev.mdev = &mgtdev->mgtdev` 并调 `_vdpa_register_device(&mvdev->vdev, max_vqs + 1)`（3993）。`_vdpa_register_device`（`vdpa/vdpa.c:248`）经 `__vdpa_register_device`（223）执行 `device_add`，把设备挂上 vdpa 总线；`nvqs` 取 `max_vqs + 1`，多出的一项即控制队列。注册成功后 `setup_vq_resources`（`mlx5_vnet.c:3083`）在尚未填充地址的空壳状态下预建各队列对象，为后续的地址下发预留对象。
+
+销毁是创建的逆序。`vdpa dev del` 进入 `vdpa_nl_cmd_dev_del_set_doit`（`vdpa/vdpa.c:704`），按设备名在 vdpa 总线上找到 vdev，并校验 `vdev->mdev` 非空——只有用户经 mgmtdev 创建的设备才允许由用户删除，内核自动注册的设备不在此列；校验通过后调 `mdev->ops->dev_del`（730），即 `mlx5_vdpa_dev_del`，其内 `_vdpa_unregister_device`（`vdpa/vdpa.c:282`，`device_unregister`）摘除总线设备，再 `teardown_vq_resources` 拆除队列对象。当宿主 SF 整体消失时，`vdpa_mgmtdev_unregister`（360）以 `vdpa_match_remove` 遍历总线，把该 mgmtdev 名下的所有 vdpa 设备一并 `dev_del`。
+
+vdpa device 挂上总线后，作为 vdpa 驱动注册的 `vhost_vdpa_driver`（`vhost/vdpa.c:1642`）会为新设备执行 `vhost_vdpa_probe`（1559）：它分配 `vhost_vdpa` 与 `nvqs` 个 `vhost_virtqueue`（1600），申请次设备号并 `cdev_device_add`（1608）创建 `/dev/vhost-vdpa` 字符设备。用户态随后打开的正是这个 cdev，下一节的 ioctl 皆由其 fops 承接。设备创建与字符设备就绪因此由总线上的 probe 串起，是「控制面只装配、不下场」在初始化阶段的又一例证。
+
+### 10.2 virtqueue 建立：vhost-vdpa 把地址交给硬件
+
+设备创建之后，用户态通过 `/dev/vhost-vdpa` 操作它，QEMU 由此把 guest 的 virtqueue 交给硬件。打开设备时 `vhost_vdpa_open`（`vhost/vdpa.c:1402`）先复位设备，再构造一组指向 `v->vqs[i]` 的指针数组，逐个设置 `handle_kick = handle_vq_kick`（1430），随后 `vhost_dev_init` 初始化 vhost 核心，并按需分配 IOMMU 域（`vhost_vdpa_alloc_domain`，1319）。此时队列结构已经就位，但地址与数量尚未填入。需要指出，本版内核没有名为 `vhost_vdpa_setup_vq` 的独立函数，virtqueue 的「建立」分散在若干 ioctl 分派上。在与 ring 相关的 ioctl 之前，用户态必须先以 `VHOST_SET_OWNER`（898）取得设备所有权；配置空间的写入则经 `VHOST_VDPA_SET_CONFIG` 进入 `vhost_vdpa_set_config`（382），由 `vhost_vdpa_config_validate`（340）按设备的 config 长度校验偏移与大小，防止越界写入。
+
+队列参数的填写由 `VHOST_SET_VRING_*` 系列 ioctl 完成。`vhost_vdpa_unlocked_ioctl` 把与 ring 相关的命令转给 `vhost_vdpa_vring_ioctl`（632）。以 `VHOST_SET_VRING_ADDR` 为例，该函数先调用 vhost 核心的 `vhost_vring_ioctl`（`vhost/vhost.c:2129`），后者在 `vhost_vring_set_addr`（2053）里把用户态递交的 `desc_user_addr`、`avail_user_addr`、`used_user_addr` 存入 `vq->desc`、`vq->avail`、`vq->used`（2097-2100）；回到 vhost-vdpa 一侧，`VHOST_SET_VRING_ADDR` 分支把这些指针当作 `u64` 传给 `ops->set_vq_address(vdpa, idx, desc, avail, used)`（`vdpa.c:726-730`）。同一分派里，`VHOST_SET_VRING_NUM` 调 `ops->set_vq_num`、`VHOST_SET_VRING_BASE` 调 `ops->set_vq_state`、`VHOST_VDPA_SET_VRING_ENABLE` 调 `ops->set_vq_ready`（658）、`VHOST_SET_VRING_CALL` 调 `ops->set_vq_cb`（753）并注册中断旁路。地址类命令要求设备尚未进入 `DRIVER_OK`，否则拒绝，以免运行中改动 ring。状态推进由 `VHOST_VDPA_SET_STATUS` 触发 `vhost_vdpa_set_status`（301）：`status == 0` 时执行复位，`DRIVER_OK` 置位的那一次则逐队列 `vhost_vdpa_setup_vq_irq`（335）。
+
+驱动侧对地址只做记录。`mlx5_vdpa_set_vq_address`（`mlx5_vnet.c:2452`）把三个地址写进 `mvq->desc_addr`、`device_addr`、`driver_addr`（2470-2472），并置 `MLX5_VIRTQ_MODIFY_MASK_VIRTIO_Q_ADDRS`（2473），此刻并不触碰硬件。真正的下发发生在队列对象的创建或修改命令里：`create_virtqueue`（878）在 `CREATE_GENERAL_OBJECT` 命令的 `virtio_q_context` 中写入 `desc_addr`、`used_addr`、`available_addr`（940-942），`fill_modify_virtqueue_cmd`（1306）在 `MODIFY_GENERAL_OBJECT` 命令中按同样的位掩码改写这三个字段（1331-1334）。于是 guest 递交的 virtqueue 地址被原样编码进硬件队列上下文，设备此后直接以这些地址访问 ring。
+
+地址真正进入硬件有一个明确时机。`dev_add` 阶段的 `setup_vq_resources(ndev, false)`（`mlx5_vnet.c:4004`）只以未填充状态预建队列；待 `VHOST_VDPA_SET_STATUS` 使 `DRIVER_OK` 置位，`mlx5_vdpa_set_status`（3178）再调 `setup_vq_resources(ndev, true)`（3207），后者经 `setup_vq`（1498）最终以 `create_virtqueue(filled=true)` 把 `set_vq_address` 记录的地址写入 `CREATE_GENERAL_OBJECT` 命令。队列深度由 `set_vq_num`（2477）记录，尺寸变化时它置 `ndev->needs_teardown`（2494），`mlx5_vdpa_set_status` 据此先 `teardown_vq_resources` 拆除旧对象、再按新尺寸重建，使对象始终与当下 guest 配置一致；若设备此前已建立（`ndev->setup` 为真），则改走 `resume_vqs`（3201）恢复既有对象而非重建。由此可见，「记录地址」与「硬件可见」分属两个时刻：前者发生在 `VHOST_SET_VRING_ADDR`，后者集中在 `DRIVER_OK` 的这一次切换。除地址外，队列的消费断点同样经记录后下发：`VHOST_SET_VRING_BASE` 调 `mlx5_vdpa_set_vq_state`（2571），把 `last_avail_idx` 写入 `mvq->avail_idx` 与 `used_idx`（2593）并置相应修改位，使队列可在暂停后于同一断点恢复，这正是前述讨论 vDPA 与热迁移的章节所称「状态可导出」在队列层的实现。
+
+这些地址是 guest 视角的地址，而非主机虚拟地址，必须经地址翻译才能落到正确的物理页。mlx5 的做法是内存区（MR）：`create_virtqueue` 在为队列填地址的同时，从 `mvdev->mres` 取对应地址空间的 MR 并把其 mkey 写入 `virtio_q_mkey`（`mlx5_vnet.c:946`），描述符组另有 `desc_group_mkey`（951）。MR 由 vhost-vdpa 上报的 IOTLB 映射建立——`vhost_vdpa_process_iotlb_msg`（`vhost/vdpa.c:1243`）在 `VHOST_IOTLB_UPDATE` 时经 `vhost_vdpa_process_iotlb_update` 落到底层 `vhost_vdpa_map`（992），后者对实现了 `set_map` 的设备调 `ops->set_map`（1006-1008），mlx5 侧 `mlx5_vdpa_set_map`（`mlx5_vnet.c:3373`）经 `set_map_data` 创建或更新 MR 并下发 mkey。对于自身不实现 `set_map`/`dma_map` 的设备，vhost-vdpa 改走另一条：`vhost_vdpa_alloc_domain`（`vhost/vdpa.c:1319`）为 `dma_dev` 分配 `iommu_paging_domain` 并 `iommu_attach_device`，由主机 IOMMU 完成 GPA 到 HPA 的翻译。两条路径的共同前提是：guest 内存必须先映射进设备可寻址的空间，硬件才能经该地址直接读写；这也是前述讨论 vDPA 与热迁移的章节强调内存映射须随设备状态一同迁移的原因。
+
+### 10.3 数据面：门铃与中断
+
+地址就位之后，数据面的两类事件——通知设备有新描述符、通知 guest 有完成——都被归结为对门铃与中断的转发，报文本身不经主机软件。
+
+先看 kick。guest 向 virtio 通知寄存器写入队列号，QEMU 以 ioeventfd 接管该写，转发到 vhost 的 kick eventfd；vhost 核心在 `vhost_vring_ioctl` 的 `VHOST_SET_VRING_KICK`（`vhost/vhost.c:2185`）里对该 eventfd 启动 poll（`vhost_poll_start`，2258）。eventfd 就绪后，poll 工作回调 `handle_vq_kick`（`vhost/vdpa.c:166`），后者直接 `ops->kick_vq(v->vdpa, vq - v->vqs)`（173）。落到 mlx5，`mlx5_vdpa_kick_vq`（`mlx5_vnet.c:2428`）对数据队列执行 `iowrite16(idx, ndev->mvdev.res.kick_addr)`（2449）——`kick_addr` 是 `resources.c:280` 对一个 BAR 页 `ioremap` 得到的地址，这次写即向网卡门铃页写入队列索引，硬件据此启动该队列的取描述符与收发。门铃写入前还检查 `mvq->ready`，该标志由 `mlx5_vdpa_set_vq_ready`（2529）维护——`DRIVER_OK` 已置位时，置位动作进一步调 `resume_vq`（2550）把队列推到硬件就绪态，清位则 `suspend_vq`，这一对正是热迁移暂停与恢复时队列状态的切换点。控制队列（CVQ）不走门铃，而是把 `cvq_ent.work` 排入 `mvdev->wq`，由软件经 vringh 处理控制命令。控制队列是这条「不报文搬运」规则之外的特例。
+
+再看完成与中断。硬件在队列上完成一批描述符后触发中断，mlx5 的向量由 `alloc_vector`（`mlx5_vnet.c:1458`）以 `request_irq` 注册 `mlx5_vdpa_int_handler`（1448）；该处理函数调用存放在 `ndev->event_cbs[idx]` 中的回调（`mlx5_vdpa_handle_completions` 在更新 CQ 后同样触发它，511），而这个回调正是 vhost-vdpa 经 `ops->set_vq_cb` 存入的 `vhost_vdpa_virtqueue_cb`（`vhost/vdpa.c:176`），它只做一件事：对 `vq->call_ctx.ctx` 这个 eventfd 执行 `eventfd_signal`。该 eventfd 须先由用户态经 `VHOST_SET_VRING_CALL`（753）交给 vhost-vdpa，未提供时 `vhost_vdpa_setup_vq_irq` 直接返回；提供后，QEMU 又把同一 eventfd 设为 KVM 的 irqfd，于是硬件中断经 MSI-X 抵达 `mlx5_vdpa_int_handler`，最终落到 guest 的中断控制器。
+
+这条中断链还有一条旁路。`vhost_vdpa_setup_vq_irq`（`vhost/vdpa.c:198`）在 `DRIVER_OK` 时为每个队列向 irq bypass 框架注册 producer，`producer.irq` 取自 `ops->get_vq_irq` 返回的硬件中断号；KVM 一侧注册对应的 consumer（`virt/kvm/eventfd.c:449`）。二者配对成功后，硬件中断可绕过 eventfd 唤醒直接注入 guest，省去的正是「中断进入主机、唤醒线程、再转发」的软件环节。无论是否走旁路，完成路径对报文内容都不做搬移，只负责让 guest 看到 used ring 已推进。值得对照的是，kick 方向在本版路径中仍需经 vhost 的 poll 线程写一次门铃，而完成方向可借 irq bypass 完全绕过主机线程；两个方向都不搬运报文，差别仅在事件转发本身是否落在一个内核线程上。
+
+把 kick 与完成合起来看，数据面的一次收发依次经过：guest 写通知 → 门铃 → 硬件读描述符并 DMA 收发到 guest 内存 → 硬件写 used ring 并中断 → guest。除控制队列与配置变更（`vhost_vdpa_config_cb` 经 `v->config_ctx` 通知，`vhost/vdpa.c:187`）外，全程没有 QEMU 或 vhost 线程参与报文搬运。这与 virtio 软件数据面形成对照：后者由 vhost-net 一类后端线程在 guest 与 tap 之间拷贝或转发，每包都要经过主机 CPU；vDPA 把这一步下沉到网卡，内核侧的 `kick_vq` 与中断回调只承担「把一次事件翻译成一次寄存器写或一次 eventfd 信号」的职责。前述讨论 SR-IOV 与 VF 的章节所述「VF 把数据面整体交给硬件」在 vDPA 中取得了一种兼容 virtio 前端的等价形态：同样是硬件直连 guest 内存，只是队列布局由 virtio 规范定义，因而保留了热迁移所需的可暂停、可导出状态。对 guest 而言，通知寄存器与中断的语义与纯 virtio 完全一致，它无从感知后端是软件还是硬件——这种透明性正是同一套设备状态得以在热迁移中前后台交接的基础。
+
+### 10.4 小结
+
+将本章收拢：`vdpa dev add` 经 `vdpa_nl_cmd_dev_add_set_doit` 选中 mgmtdev、调其 `dev_add`，在 mlx5 上落到附着于 SF 辅助设备的 `mlx5_vdpa_dev_add`，经 `vdpa_alloc_device` 与 `_vdpa_register_device` 产出挂在 vDPA 总线上的 vdpa device；`/dev/vhost-vdpa` 的 `VHOST_SET_VRING_*` 与 `VHOST_VDPA_SET_STATUS` 把 guest 的队列地址、数量与就绪状态交到驱动，`mlx5_vdpa_set_vq_address` 仅记录地址，真正的地址、mkey 与队列尺寸在 `create_virtqueue`/`fill_modify_virtqueue_cmd` 中编码进硬件队列对象；门铃由 `kick_vq` 写入 BAR 页，完成由硬件中断经 `set_vq_cb` 注册的回调归结为 eventfd 信号或经 irq bypass 直接注入 guest。内核与 vhost-vdpa 的职责因此严格限于两件事：初始化时建立队列与地址映射，运行时转发通知；数据面的报文始终在硬件与 guest 内存之间流动，不经过主机软件。这正是「前端软件、后端硬件」分工在代码中的确切形态，也解释了 vDPA 何以既能提供接近直通的数据面性能，又能保留 virtio 设备可暂停、可迁移的状态语义。
+
 ## 11. 源码：guest RDMA 与 SF 的设备模型
 
 ## 收尾
