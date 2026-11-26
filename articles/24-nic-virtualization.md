@@ -629,7 +629,7 @@ guest 中的 VF 是一个普通 PCI 函数，`mlx5_core` 在 PCI 探测后接管
 
 mlx5_ib 正是以辅助驱动的身份绑定这块设备。`mlx5r_probe`（`main.c:4972`）从 `mlx5_adev` 取回核心设备指针，先按链路层与 RoCE 状态选配置：以太网链路且未开启 RoCE 时用 `raw_eth_profile`，否则用 `pf_profile`（5008-5011），再 `ib_alloc_device` 并调 `__mlx5_ib_add`（5013）。后者（4670）按配置表的顺序逐个执行 stage，其中注册 IB 设备的是 `MLX5_IB_STAGE_IB_REG`（4748-4750），由 `mlx5_ib_stage_ib_reg_init`（4525）调用 `ib_register_device`（4536），设备名默认 `mlx5_%d`，LAG 场景下为 `mlx5_bond_%d`，父设备取 `mdev->pdev->dev`。端口数取 HCA 的 `num_ports` 与 `num_vhca_ports` 较大者（4985-4986），写入 `phys_port_cnt`（5006）；RoCE 初始化 stage 随后建立端口与 GID 表，GID 随 netdev 的地址事件更新，`set_roce_addr`（618）把 IPv4/IPv6 地址写进 RoCE 地址表，入口是 `mlx5_ib_add_gid`（658）。
 
-对 guest 而言，这条路径的结果与裸机没有区别：`ib_core` 看到一块字段齐全的 IB 设备，端口数、GID 与能力都来自 VF 的 HCA 能力以及它对应的 netdev，应用栈仍是 `rdma-core → ib_core → mlx5_ib → mlx5_core(VF) → 硬件`。差别只在宿主侧：VF 与 eSwitch vport 的绑定、以及该 vport 的转发策略由主机建立（见前述讨论 SR-IOV 与 VF、以 eSwitch 与 representor 为主题的两章），guest 既不感知 vport，也不参与策略。这正是 VF 直通的含义：数据面入口在 guest 内的驱动，控制面归属留在宿主。
+对 guest 而言，这条路径的结果与裸机没有区别：`ib_core` 看到一块字段齐全的 IB 设备，端口数、GID 与能力都来自 VF 的 HCA 能力以及它对应的 netdev，应用栈仍是 `rdma-core → ib_core → mlx5_ib → mlx5_core(VF) → 硬件`。差别只在宿主侧：VF 与 eSwitch vport 的绑定、以及该 vport 的转发策略由主机建立（见前述讨论 SR-IOV 与 VF、以及 eSwitch 与 representor 的章节），guest 既不感知 vport，也不参与策略。这正是 VF 直通的含义：数据面入口在 guest 内的驱动，控制面归属留在宿主。
 
 ### 11.2 PF 侧的 RDMA representor
 
