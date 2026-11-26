@@ -369,28 +369,37 @@ SF 的生命周期依附于 PF。SF 由 PF 驱动在设备内切分，创建与�
 
 ### 7.1 从 sysfs 到 sriov_configure
 
-主机通过 PF 的 sysfs 属性 `sriov_numvfs` 控制 VF 数量。该属性由 PCI 核心在 `drivers/pci/iov.c` 中导出，写入处理函数 `sriov_numvfs_store`（`iov.c:415`）完成一系列校验后才交给驱动。它先以 `kstrtou16` 解析数值（423），超过 TotalVFs 则返回 `-ERANGE`（426）；随后 `device_lock` 锁住设备（429），若请求数量与当前 `num_VFs` 相同则直接返回（431）；PF 未绑定驱动（435）或驱动未注册 `sriov_configure` 回调（442）均返回 `-ENOENT`；请求为 0 时走停用分支（450），而希望在已有 VF 的状态下再次使能则拒绝并返回 `-EBUSY`（455-459）。校验通过后，核心调用驱动的 `sriov_configure(pdev, num_vfs)`（462），并核对返回值与请求数量。
+主机通过 PF 的 sysfs 属性 `sriov_numvfs` 控制 VF 数量。该属性由 PCI 核心在 `drivers/pci/iov.c` 中导出，写入处理函数 `sriov_numvfs_store`（`iov.c:415`）完成一系列校验后才交给驱动。它先以 `kstrtou16` 解析数值（423），超过 TotalVFs 时返回 `-ERANGE`（426 为判断行、427 为返回行）；随后 `device_lock` 锁住设备（429），若请求数量与当前 `num_VFs` 相同则直接返回（431）；PF 未绑定驱动（435）或驱动未注册 `sriov_configure` 回调（442）均返回 `-ENOENT`；请求为 0 时走停用分支（450），而希望在已有 VF 的状态下再次使能则拒绝并返回 `-EBUSY`（455-459）。校验通过后，核心调用驱动的 `sriov_configure(pdev, num_vfs)`（462），并核对返回值与请求数量。
 
 驱动的挂接点在 `main.c` 的 `pci_driver` 结构中：`mlx5_core_driver`（`main.c:2271`）以 `.sriov_configure = mlx5_core_sriov_configure`（2280）注册回调。该函数定义于 `sriov.c:213`，签名与 PCI 核心约定一致，按数量分派到使能与停用两条路径：
 
 ```c
 int mlx5_core_sriov_configure(struct pci_dev *pdev, int num_vfs)
 {
+	struct mlx5_core_dev *dev = pci_get_drvdata(pdev);
+	struct mlx5_core_sriov *sriov = &dev->priv.sriov;
+	int err = 0;
+
+	mlx5_core_dbg(dev, "requested num_vfs %d\n", num_vfs);
+
 	if (num_vfs)
 		err = mlx5_sriov_enable(pdev, num_vfs);
 	else
 		mlx5_sriov_disable(pdev, true);
+
+	if (!err)
+		sriov->num_vfs = num_vfs;
 	return err ? err : num_vfs;
 }
 ```
 
-成功时函数返回实际使能的 VF 数，恰与 `sriov_numvfs_store` 中的比对相呼应。这里还体现了 SR-IOV 的一条硬性约束：VF 只支持整体停用，不支持部分关闭。`sriov_numvfs_store` 因此在 `num_VFs` 非零时拒绝再次使能并返回 `-EBUSY`（455-459），要求先写 0 关掉全部 VF、再写目标数量——这与规范中「NumVFs 只能在 VF Enable 清零时修改」一致。驱动的返回值同样参与语义：核心比对返回数与请求数，若驱动只使能了较少数量，会发出告警但仍以驱动的结果为准记录。至此，一次 sysfs 写入被转成驱动内部的一次使能或停用调用。
+成功时函数返回请求的 `num_vfs`（`return err ? err : num_vfs;`）；即便个别 VF 使能失败、在设备侧以 `continue` 跳过，返回值仍是请求的数量，不会因此减少。这里还体现了 SR-IOV 的一条硬性约束：VF 只支持整体停用，不支持部分关闭。`sriov_numvfs_store` 因此在 `num_VFs` 非零时拒绝再次使能并返回 `-EBUSY`（455-459），要求先写 0 关掉全部 VF、再写目标数量——这与规范中「NumVFs 只能在 VF Enable 清零时修改」一致。至于返回值的语义，核心仅在驱动返回值与请求数不一致时告警（`%d VFs requested; only %d enabled`），并不会按返回值回改记录；此时 NumVFs 已由 `sriov_enable` 内的 `pci_iov_set_numvfs`（iov.c:675）按请求值写入。至此，一次 sysfs 写入被转成驱动内部的一次使能或停用调用。
 
 ### 7.2 VF 使能流程
 
 ![VF 使能调用链](../images/24-nic-virt-code-vf.png)
 
-使能分为设备侧与 PCI 侧两段，由 `mlx5_sriov_enable`（`sriov.c:179`，static）串起。它先取 devlink 锁，调用 `mlx5_device_enable_sriov` 完成设备侧的 VF 准备（186），再调用 `pci_enable_sriov` 触发 PCI 层的枚举（193）。两段的顺序不能颠倒：设备侧要先把 VF 在硬件中使能、备好资源，PCI 层才能把它们作为功能实例呈现到总线上。
+使能分为设备侧与 PCI 侧两段，由 `mlx5_sriov_enable`（`sriov.c:179`，static）串起。它先取 devlink 锁，调用 `mlx5_device_enable_sriov` 完成设备侧的 VF 准备（186），随即释放锁（188），再在锁外调用 `pci_enable_sriov` 触发 PCI 层的枚举（193）——devlink 锁只保护设备侧准备，并不覆盖 `pci_enable_sriov`。两段的顺序不能颠倒：设备侧要先把 VF 在硬件中使能、备好资源，PCI 层才能把它们作为功能实例呈现到总线上。
 
 设备侧的工作在 `mlx5_device_enable_sriov`（`sriov.c:72`）中完成。它首先调用 `mlx5_eswitch_enable` 打开 eSwitch、为 `num_vfs` 个 VF 建立转发上下文（78）；随后逐个 VF 循环：先经 blocking notifier 发出 `MLX5_PF_NOTIFY_ENABLE_VF` 通知（90），再调用 `mlx5_core_enable_hca(dev, vf + 1)` 使能该 VF 的 HCA 功能（92），设置其 MSI-X 向量数（98），标记 `vfs_ctx[vf].enabled`（106）；对 IB 端口类型的设备，还需借 `sriov_restore_guids` 恢复该 VF 的 GUID 与策略（111）。这些步骤失败时以 `continue` 跳过单个 VF 并告警，而非让整个使能失败。
 
@@ -414,7 +423,7 @@ PCI 层的 `pci_disable_sriov`（`iov.c:1083`）进入 `sriov_disable`（716）�
 
 两段的先后正是为了避免在途访问与悬挂引用。PCI 层先移除 VF 设备，此后没有新的 MMIO 与 DMA 能指向这些功能，绑定到 VF 的驱动也随之解绑；设备层再停用 HCA 并等待页回收，确保硬件侧不再有未完成的请求指向即将释放的资源。若反过来先拆设备层、再撤 PCI 层，VF 设备在此期间仍可能被访问，落到已失效的硬件上下文之上。这与规范要求的「修改 NumVFs 前先清 VF Enable、先停访问再改配置」一脉相承。使能与停用因此构成一对对称的逆序：使能是设备侧先备资源、PCI 层后枚举；停用是 PCI 层先撤设备、设备侧后清资源。
 
-还有一条与驱动重载相关的路径值得区分。PF 驱动卸载再加载时，VF 在 PCI 层面可能依然存在；`mlx5_load_one` 会调用 `mlx5_sriov_attach`（`main.c:1406`），它在 `pci_num_vf` 非零时重新执行设备侧使能（`sriov.c:255-261`），把已存在的 VF 在硬件中重新建立；卸载时 `mlx5_unload` 调用 `mlx5_sriov_detach`（`main.c:1454`），仅做设备侧拆解而不触碰 PCI 层（`sriov.c:264-270`）。attach/detach 与 enable/disable 的分工由此清晰：前者服务于驱动自身的加载与卸载、保留 PCI 层 VF，后者服务于 sysfs 上对 VF 数量的增减、连 PCI 层一并处理。
+还有一条与驱动重载相关的路径值得区分：它针对的是复位、错误恢复、devlink reload、suspend 等**保留 PCI 层 VF** 的重载，而非完整卸载。完整 unbind 时，`remove_one` 先调用 `mlx5_sriov_disable(pdev, false)`（`main.c:2015`），其中的 `pci_disable_sriov` 会连同 PCI 层的 VF 一起撤除（见 7.3）。而上述重载路径只重载驱动、保留 PCI 层 VF：此时 `mlx5_load`（由 `mlx5_load_one` 经 `mlx5_load_one_devl_locked` 调用）在 `main.c:1406` 调用 `mlx5_sriov_attach`，后者在 `mlx5_core_is_pf` 为真且 `pci_num_vf` 非零时（`sriov.c:257`）重新执行设备侧使能（`sriov.c:255-261`），把已存在的 VF 在硬件中重新建立；对应的 `mlx5_unload` 调用 `mlx5_sriov_detach`（`main.c:1454`），仅做设备侧拆解而不触碰 PCI 层（`sriov.c:264-270`）。attach/detach 与 enable/disable 的分工由此清晰：前者服务于保留 PCI 层 VF 的驱动重载（复位、恢复、reload、suspend），后者服务于 sysfs 上对 VF 数量的增减、连 PCI 层一并处理。
 
 ### 7.4 guest 侧的 VF probe
 
