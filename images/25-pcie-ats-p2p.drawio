@@ -1,0 +1,70 @@
+<mxfile host="localhost">
+  <diagram id="pcie-ats-p2p" name="Page-1">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="600" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" parent="1" style="text;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="PCIe 地址翻译与 P2P 判定" vertex="1">
+          <mxGeometry height="26" width="460" x="180" y="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="3" parent="1" style="text;fontStyle=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" value="地址翻译：设备地址（IOVA）经 IOMMU 翻译为物理地址" vertex="1">
+          <mxGeometry height="20" width="560" x="30" y="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="4" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;whiteSpace=wrap;html=1;" value="设备 Endpoint&lt;br&gt;（如 RDMA 网卡）&lt;br&gt;DMA 请求携带 IOVA" vertex="1">
+          <mxGeometry height="110" width="160" x="30" y="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="5" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;whiteSpace=wrap;html=1;" value="IOMMU / SMMU&lt;br&gt;按 I/O 页表翻译&lt;br&gt;（内部有 IOTLB）" vertex="1">
+          <mxGeometry height="110" width="160" x="330" y="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;whiteSpace=wrap;html=1;" value="主存（DRAM）&lt;br&gt;物理地址空间" vertex="1">
+          <mxGeometry height="110" width="200" x="570" y="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="7" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=1;fontSize=10;whiteSpace=wrap;html=1;" value="ATC 地址翻译缓存&lt;br&gt;（设备侧，ATS）" vertex="1">
+          <mxGeometry height="50" width="160" x="30" y="210" as="geometry"/>
+        </mxCell>
+        <mxCell id="8" edge="1" parent="1" source="4" target="5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;" value="① Translation Request&lt;br&gt;（可带 PASID）">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="9" edge="1" parent="1" source="5" target="6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;" value="② 返回物理地址">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="10" edge="1" parent="1" source="5" target="7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#82b366;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="回填 ATC / Invalidate">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="11" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#4d4d4d;" value="ATC 命中时直接以物理地址访问，免去逐次翻译；映射变更时由 IOMMU 发 Invalidate Request" vertex="1">
+          <mxGeometry height="24" width="560" x="30" y="266" as="geometry"/>
+        </mxCell>
+        <mxCell id="12" parent="1" style="text;fontStyle=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#b45f06;whiteSpace=wrap;html=1;" value="点对点（P2P）判定：Switch 与根端口处的 ACS" vertex="1">
+          <mxGeometry height="20" width="520" x="40" y="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="13" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;whiteSpace=wrap;html=1;" value="发起设备（EP）" vertex="1">
+          <mxGeometry height="64" width="150" x="40" y="360" as="geometry"/>
+        </mxCell>
+        <mxCell id="14" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontStyle=1;whiteSpace=wrap;html=1;" value="PCIe Switch&lt;br&gt;ACS 判定放行与否" vertex="1">
+          <mxGeometry height="110" width="170" x="250" y="337" as="geometry"/>
+        </mxCell>
+        <mxCell id="15" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;whiteSpace=wrap;html=1;" value="目标设备（EP）&lt;br&gt;（如 GPU 显存）" vertex="1">
+          <mxGeometry height="64" width="200" x="580" y="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="16" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;whiteSpace=wrap;html=1;" value="根复合体（RC）" vertex="1">
+          <mxGeometry height="64" width="200" x="580" y="440" as="geometry"/>
+        </mxCell>
+        <mxCell id="17" edge="1" parent="1" source="13" target="14" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;" value="P2P 请求">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="18" edge="1" parent="1" source="14" target="15" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#82b366;strokeWidth=1.5;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" value="允许：下游端口直接转发">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="19" edge="1" parent="1" source="14" target="16" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#b85450;strokeWidth=1.5;exitX=1;exitY=0.75;entryX=0;entryY=0.5;" value="禁止：重定向至上游">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="20" edge="1" parent="1" source="16" target="15" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#666666;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" value="RC 按地址转发">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="21" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#4d4d4d;" value="PIX：同一 PCIe Switch 下　PHB：同 RC、不同主机桥 / Switch　SYS：跨 NUMA / 处理器互连" vertex="1">
+          <mxGeometry height="24" width="700" x="40" y="528" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
