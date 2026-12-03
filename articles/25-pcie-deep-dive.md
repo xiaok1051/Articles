@@ -235,7 +235,7 @@ MSI-X 的关键优势是向量彼此独立：每个向量可单独屏蔽、单�
 
 TLP 由头部、可选的数据载荷以及一个可选的摘要尾部组成，其中头部以双字（Double Word，DW，4 字节）为单位排布。内存与配置类请求的最小头部为三个 DW，即 12 字节，称为 3DW 头；当需要携带 64 位地址时，头部扩展为四个 DW、16 字节，称为 4DW 头。数据载荷的长度也以 DW 计，因此载荷天然按 DW 对齐，末拍中不足一个 DW 的有效字节由字节使能标出。
 
-头部字段按行排布。第一行（DW0）承载包的格式与事务信息：Fmt 占 3 位（位于 [31:29]），同时编码头长度与是否携带数据；Type 占 5 位（位于 [28:24]），给出事务类型；TC 为流量类别（Traffic Class），用于区分服务等级；Length 占 10 位，以 DW 为单位给出数据载荷长度，有效取值从 1 开始；这一行还有 TD（TLP Digest，指示是否携带端到端校验）与 EP（Poisoned，指示该包数据已被标记为无效）两个标志位。第二行（DW1）给出身份与对齐信息：Requester ID 标识请求方，由总线号、设备号、功能号组成；Tag 是请求的编号，用于配对完成包；Last DW BE 与 First DW BE 各占 4 位，分别标记载荷首、尾 DW 内哪些字节有效。第三行（DW2）存放地址的低 32 位，第四行（DW3）只在 4DW 头中出现，存放地址的高 32 位。由此可以推断：32 位地址只需 3DW 头，64 位地址必须使用 4DW 头，内存读与内存写都遵循这一规则。
+头部字段按行排布。第一行（DW0）承载包的格式与事务信息：Fmt 占 3 位（位于 [31:29]），同时编码头长度与是否携带数据；Type 占 5 位（位于 [28:24]），给出事务类型；TC 为流量类别（Traffic Class），用于区分服务等级；Length 占 10 位，以 DW 计数，可表示 1–1024 DW（编码 0 表示 1024）；写请求中它是数据载荷长度，读请求中它是请求的数据量；这一行还有 TD（TLP Digest，指示是否携带端到端校验）与 EP（Poisoned，指示该包数据已被标记为无效）两个标志位。第二行（DW1）给出身份与对齐信息：Requester ID 标识请求方，由总线号、设备号、功能号组成；Tag 是请求的编号，用于配对完成包；Last DW BE 与 First DW BE 各占 4 位，分别标记载荷首、尾 DW 内哪些字节有效。第三行（DW2）存放地址的低 32 位，第四行（DW3）只在 4DW 头中出现，存放地址的高 32 位。由此可以推断：32 位地址只需 3DW 头，64 位地址必须使用 4DW 头，内存读与内存写都遵循这一规则。
 
 以一个 256 字节的内存写为例，其载荷为 64 个 DW（256 ÷ 4 = 64）；若目标地址落在 64 位空间，则使用 4DW 头，整包为 16 字节头加 256 字节数据，包长按 DW 对齐。下表按 DW 行汇总内存请求头部的字段。
 
@@ -268,9 +268,9 @@ PCIe 的事务分为四个类别：内存（Memory）、I/O、配置（Configura
 
 ### posted 与 non-posted
 
-事务按时序关系分为 posted 与 non-posted 两类，这一区分决定了发起方是否要等待、链路上是否有反向流量。内存写属于 posted 事务：发起方把写请求交给总线后即可继续，不等待任何确认，写数据单向流向下游。内存读、配置读、配置写以及 I/O 写属于 non-posted 事务：发起方发出请求后，必须等待对方返回一个完成包（Completion，Cpl），才能认为该请求结束。内存写之所以可以 posted，是因为它不需要返回数据；而读必须把数据送回，配置写虽然不返回数据，却需要确认是否被目标接受，因此也被设计为 non-posted。
+事务按时序关系分为 posted 与 non-posted 两类，这一区分决定了发起方是否要等待、链路上是否有反向流量。内存写属于 posted 事务：发起方把写请求交给总线后即可继续，不等待任何确认，写数据单向流向下游。内存读、配置读、配置写以及 I/O 写属于 non-posted 事务：发起方发出请求后，必须等待对方返回一个完成包（Completion，Cpl），才能认为该请求结束。内存写之所以可以 posted，是因为它不需要返回数据；而读必须把数据送回，配置写虽然不返回数据，却需要确认是否被目标接受，因此也被设计为 non-posted。消息事务（Msg、MsgD）则属于 posted 事务，不等待完成。
 
-完成包分为两种：不带数据的 Cpl 与带数据的 CplD（Completion with Data）。完成包同样是一个 TLP，采用 3DW 头，其关键字段包括 Completer ID（完成方标识）、Status（完成状态）、Byte Count（本次返回的数据字节数）、Lower Address（数据在目标地址中的低部偏移），以及 Requester ID 与 Tag（用于把完成包送回并配对请求方）。Status 字段取 3 位，常见取值为：SC（Successful Completion，成功）、UR（Unsupported Request，请求不被支持）与 CRS（Configuration Request Retry Status，配置请求需重试），此外还有 CA（Completer Abort，完成方中止）。一次读请求的数据若超过单个完成包所能承载的长度，会被拆成多个 CplD 分次返回，每个都带有 Byte Count 与 Lower Address，请求方据此拼接。
+完成包分为两种：不带数据的 Cpl 与带数据的 CplD（Completion with Data）。完成包同样是一个 TLP，采用 3DW 头，其关键字段包括 Completer ID（完成方标识）、Status（完成状态）、Byte Count（该读请求尚待传输的字节数，含本包数据）、Lower Address（数据在目标地址中的低部偏移），以及 Requester ID 与 Tag（用于把完成包送回并配对请求方）。Status 字段取 3 位，常见取值为：SC（Successful Completion，成功）、UR（Unsupported Request，请求不被支持）与 CRS（Configuration Request Retry Status，配置请求需重试），此外还有 CA（Completer Abort，完成方中止）。一次读请求的数据若超过单个完成包所能承载的长度，会被拆成多个 CplD 分次返回，每个都带有 Byte Count 与 Lower Address，请求方据此拼接。
 
 posted 与 non-posted 的差别可概括如下。
 
