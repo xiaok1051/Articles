@@ -393,7 +393,7 @@ PCIe 各代采用两种编码。Gen1（2.5 GT/s）与 Gen2（5 GT/s）使用 8b/
 
 ### 三类地址
 
-理解地址翻译，先要区分同一块内存在不同视角下的三个地址。处理器执行程序时使用虚拟地址，每个进程拥有独立的地址空间，由 CPU 页表与内存管理单元（Memory Management Unit，MMU）把它翻译为物理地址。物理地址是主机动态随机存取存储器（Dynamic Random Access Memory，DRAM）中的真实位置，内存控制器与 PCIe 的地址路由都以它为准。设备发起 DMA 时使用的既不是进程的虚拟地址，也不是它自行编造的地址，而是一个由操作系统分配、设备可见的 I/O 虚拟地址（I/O Virtual Address，IOVA）；IOVA 属于另一套页表，即 I/O 页表，与 CPU 页表彼此独立，负责查询这套页表的硬件是输入输出内存管理单元（Input/Output Memory Management Unit，IOMMU）。
+理解地址翻译，先要区分同一块内存在不同视角下的三个地址。处理器执行程序时使用虚拟地址，每个进程拥有独立的地址空间，由 CPU 页表与内存管理单元（Memory Management Unit，MMU）把它翻译为物理地址。物理地址空间主要指向主机动态随机存取存储器（Dynamic Random Access Memory，DRAM），也涵盖设备寄存器等内存映射窗口，内存控制器与 PCIe 的地址路由都以它为准。设备发起 DMA 时使用的既不是进程的虚拟地址，也不是它自行编造的地址，而是一个由操作系统分配、设备可见的 I/O 虚拟地址（I/O Virtual Address，IOVA）；IOVA 属于另一套页表，即 I/O 页表，与 CPU 页表彼此独立，负责查询这套页表的硬件是输入输出内存管理单元（Input/Output Memory Management Unit，IOMMU）。
 
 一个应用缓冲区即可说明三者的关系。应用代码持有虚拟地址，例如 0x7f2a0000；缓冲区实际落在物理内存的某处，例如 0x2_1a3f_0000；驱动建立映射后，网卡在 DMA 请求中写入的则是操作系统给出的 IOVA，例如 0xffff_8880_0000。CPU 页表把前者翻译为物理地址，I/O 页表把后者翻译为同一物理地址，两套翻译彼此独立却指向同一段 DRAM。若系统未启用 IOMMU，DMA API 返回的设备地址通常就等于物理（总线）地址，设备直接以物理地址访问，中间没有翻译这一层。下表对比三者。
 
@@ -411,11 +411,11 @@ I/O 页表由操作系统分配与维护。驱动为一段缓冲区建立 DMA �
 
 ### ATS 与 PASID
 
-即便有 IOTLB，翻译仍发生在 IOMMU 一侧，每次 DMA 都要把地址送去比对。地址翻译服务（Address Translation Services，ATS）把缓存前移到设备：支持 ATS 的设备在内部维护一个地址翻译缓存（Address Translation Cache，ATC），保存自己近期翻译过的 IOVA 到物理地址的对应。设备首次访问某个地址时，向 IOMMU 发送翻译请求（Translation Request），IOMMU 按 I/O 页表返回结果，设备将其写入 ATC；此后对同一地址的 DMA 可直接使用缓存中的物理地址，无需每次经 IOMMU 翻译。ATS 需要设备与 IOMMU 双方支持，缺一不可。
+即便有 IOTLB，翻译仍发生在 IOMMU 一侧，每次 DMA 都要把地址送去比对。地址翻译服务（Address Translation Services，ATS）把缓存前移到设备：支持 ATS 的设备在内部维护一个地址翻译缓存（Address Translation Cache，ATC），保存自己近期翻译过的 IOVA 到物理地址的对应。设备首次访问某个地址时，向 IOMMU 发送翻译请求（Translation Request），IOMMU 按 I/O 页表返回翻译完成（Translation Completion），设备将其写入 ATC；此后对同一地址的 DMA 可直接使用缓存中的物理地址，无需每次经 IOMMU 翻译。ATS 需要设备与 IOMMU 双方支持，缺一不可。
 
 缓存一旦建立，就必须与页表保持一致。当操作系统修改映射、回收页或迁移缓冲区时，IOMMU 向设备发送失效请求（Invalidate Request），设备清除对应的 ATC 条目后回送失效完成（Invalidation Completion）。这一往来保证设备不再使用过期的翻译；否则设备可能把数据写到已重新分配的物理页上，造成难以察觉的错误。
 
-PASID（Process Address Space ID，进程地址空间标识）解决的是另一维度的问题。传统上，一次 DMA 只携带 IOVA，IOMMU 无从判断它属于哪个进程，一个设备在同一时刻只能对应一套地址空间。PASID 为每个请求附加标识所属地址空间的编号，由 PASID 字段承载，使同一设备可同时服务于多个进程各自的地址空间，翻译时按 PASID 选择对应的 I/O 页表。ATS 的翻译请求同样可以携带 PASID，从而让 ATC 按进程区分缓存。二者结合，使一块共享设备可在多个进程之间安全复用，无须为每个进程单独划分设备。
+PASID（Process Address Space ID，进程地址空间标识）解决的是另一维度的问题。传统上，一次 DMA 只携带 IOVA，IOMMU 无从判断它属于哪个进程，一个设备在同一时刻只能对应一套地址空间。PASID 为每个请求附加标识所属地址空间的编号，通过 PASID TLP Prefix 承载，使同一设备可同时服务于多个进程各自的地址空间，翻译时按 PASID 选择对应的 I/O 页表。ATS 的翻译请求同样可以携带 PASID，从而让 ATC 按进程区分缓存。二者结合，使一块共享设备可在多个进程之间安全复用，无须为每个进程单独划分设备。
 
 ### ACS 与 P2P 判定
 
@@ -444,8 +444,6 @@ GPU 直接内存访问（GPUDirect RDMA）是这套机制的典型应用：网�
 下图并列画出本章的两条线索。上半部分自左向右为发起 DMA 的设备、执行翻译的 IOMMU 与目标内存：设备在 ATC 中缓存近期翻译，命中即直接使用物理地址，未命中则向 IOMMU 发送翻译请求，由 IOMMU 按 I/O 页表把 IOVA 翻译为物理地址后访问内存。下半部分为 Switch 处的 ACS 判定：允许 P2P 时，事务由 Switch 从一个下游端口直接转发到目标设备；禁止时，事务被重定向到上游的根复合体，再经其转发。
 
 ![地址翻译与 P2P 判定](../images/25-pcie-ats-p2p.png)
-
-### 小结
 
 小结：设备 DMA 使用 IOVA，由 IOMMU 按 I/O 页表翻译为物理地址；IOMMU 同时提供隔离与访问控制，IOTLB 缓存翻译结果，大页降低缓存与页表压力；ATS 把翻译缓存前移到设备的 ATC，并以失效请求维持一致；PASID 使一块设备可服务多个进程；ACS 在 Switch 与根端口裁定点对点事务是否放行，决定 P2P 走 Switch 内部还是绕经根复合体；PIX、PHB、SYS 刻画设备间的距离，GPUDirect RDMA 以可用的 P2P 通路与正确的 IOMMU 映射为前提。至此，设备地址如何被翻译、点对点事务是否被允许，都已得到回答。下一部分转入精通：当这条路径变慢、出错或升级换代时，性能、可靠性与代际演进各有哪些机制。
 

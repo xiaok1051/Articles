@@ -25,9 +25,7 @@
         <mxCell id="8" edge="1" parent="1" source="4" target="5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;" value="① Translation Request&lt;br&gt;（可带 PASID）">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="9" edge="1" parent="1" source="5" target="6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;" value="② 返回物理地址">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
+        <mxCell id="9" value="② 翻译后访问" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#6c8ebf;" edge="1" parent="1" source="5" target="6"><mxGeometry relative="1" as="geometry"/></mxCell>
         <mxCell id="10" edge="1" parent="1" source="5" target="7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;html=1;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#82b366;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="回填 ATC / Invalidate">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
