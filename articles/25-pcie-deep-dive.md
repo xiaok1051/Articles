@@ -662,3 +662,71 @@ CXL（Compute Express Link，计算快速链接）在物理层复用 PCIe：相�
 小结：PCIe 每代将每 lane 速率提高一档，编码由 8b/10b 转向 128b/130b，使 Gen3 的带宽增益超过速率之比；Gen6 以 PAM4 使每 lane 数据率翻倍，并以 FLIT 配合轻量 FEC 将链路层差错处理转为定长块纠错；按第 8 章公式核算，400G 端口需约 51 至 56 GB/s 名义带宽，可由 Gen5 x16 承载，800G 所需的 102 至 111 GB/s 则须 Gen6 x16 或两条 Gen5 x16；CXL 在复用 PCIe 物理层的基础上增加缓存一致性与内存语义。至此，代际与带宽的关系已经厘清，下一章回到全链路，把拓扑、事务、编码、可靠性与代际的线索汇总为一份复盘与排障手册。
 
 ## 11. 全链路复盘与排障手册
+
+前十章从拓扑、枚举、软件接口，到事务、链路、地址翻译，再到性能、可靠性与代际，逐层展开。本章不引入新的协议细节，而把结论收拢为两件工具：一次 RDMA Write 的九步复盘，说明每一步落在哪一层；一份按层的排障决策树与命令速查表，说明如何由现象定位到层。末尾回到全文判断。
+
+### 一次 RDMA Write 的全链路复盘
+
+第 1 章的主机侧路径图把一次 RDMA 操作概括为四类事务，下文九个步骤仍以它为纲，同一张图，按编号阅读。图中门铃写、WQE 读取、数据搬运与中断通知四类箭头分别对应若干步骤，每步注明所考察的层次。
+
+![一次 RDMA 操作的主机侧路径](../images/25-pcie-overview.png)
+
+1. 用户提交 WQE。应用或驱动在发送队列内存中构造工作队列元素（Work Queue Element，WQE），填入操作类型、数据缓冲区地址与长度并推进生产者下标。此步只有普通内存写，前提是队列内存已建立 DMA 映射、设备已获总线主控权限。
+
+2. 写 doorbell。驱动向由基址寄存器（Base Address Register，BAR）映射出的 doorbell 寄存器执行一次内存映射 I/O（Memory-Mapped I/O，MMIO）写。从总线看，这是处理器发起的 posted 32 位内存写；屏障或回读保证其前写入的 WQE 先对设备可见。此步考察 BAR/MMIO 与事务层的 posted 语义。
+
+3. 网卡 DMA 读 WQE。网卡收到门铃后，以设备发起的 non-posted 内存读（Memory Read，MRd）取回 WQE。请求地址是驱动经 DMA API 取得的设备地址；启用 IOMMU 时该地址为 I/O 虚拟地址（IOVA），由 IOMMU 翻译为物理地址。此步考察直接内存访问（Direct Memory Access，DMA）与 IOVA、地址翻译及 non-posted 读。
+
+4. 网卡 DMA 读发送数据。网卡依 WQE 对发送数据缓冲区发起一次或多次 MRd；超过单包上限时按最大载荷长度（Max Payload Size，MPS）与最大读请求长度（Max Read Request Size，MRRS）拆成多个请求，读回数据以带数据的完成包（CplD）返回。此步考察拆分事务与 Tag 配对，以及 MPS、MRRS 的影响。
+
+5. 内存读 TLP 经 Switch 与 RC。读请求封装为事务层数据包（Transaction Layer Packet，TLP），出设备后经数据链路层加序号与校验、物理层编码，沿链路向上经 PCIe Switch（如存在）与根复合体（RC）抵达内存，完成包沿反向返回。此步考察事务层、链路与物理层的封装及拓扑。
+
+6. 对端网卡与内存。数据抵达对端后，对端网卡以 posted 内存写把数据写入接收缓冲区，同样穿过对端主机侧 PCIe 路径并完成一次翻译；可靠传输由 RDMA 协议负责，PCIe 只承载其主机侧分段。此步考察设备发起的写事务与对端翻译。
+
+7. 完成写回 CQ。操作完成后，本端网卡以 posted 内存写把完成项（Completion Queue Entry，CQE）写入完成队列（Completion Queue，CQ）内存，并保证该写先于随后的中断对处理器可见。此步考察完成路径与 posted 写。
+
+8. MSI-X 中断。网卡按与完成队列绑定的扩展消息信号中断（Message Signaled Interrupts Extended，MSI-X）向量，向中断表登记的消息地址写入消息数据，仍是设备发起的 posted 内存写，由 RC 转交中断控制器。此步考察 MSI-X 与中断亲和性。
+
+9. 用户收到完成。驱动进入中断处理，读取 CQE、更新队列状态并通知应用；采用轮询时，用户态直接读 CQ、省去中断。此步考察中断投递与调度，以及小消息的延迟下限。
+
+九步下来，同一链路交织两个方向的事务：doorbell 由处理器发往设备，其余多数由设备发往主机内存；每层只负责一段，任一段的效率或故障都会叠加为应用可见的上限。
+
+### 排障决策树
+
+排障宜由外到内：先确认链路是否运行在能力上限，再核对配置是否使能，再判断地址翻译是否放行，最后度量应用层带宽与延迟。四层的检查顺序、命令与判定标准如下表；命令能否使用取决于硬件、驱动与内核配置。
+
+| 层 | 先看什么 | 用什么命令 | 判定标准 |
+| --- | --- | --- | --- |
+| 链路层（速率/宽度/AER） | LnkSta 是否达到 LnkCap，AER 计数是否持续增长 | `lspci -vvv -s <BDF>` 的 LnkCap/LnkSta；`cat /sys/bus/pci/devices/<BDF>/current_link_speed` 与 `current_link_width`；`dmesg`；`/sys/bus/pci/devices/<BDF>/aer_dev_*` | 速率与宽度一致；可纠正计数稳定、不持续增长 |
+| 配置层（BAR/MSI-X/MPS/MRRS） | BAR 是否分配、向量是否使能、路径 MPS 是否一致 | `/proc/iomem`；`/proc/interrupts`；`lspci -vvv -s <BDF>` 的 Region、MSI-X 与 DevCtl 中的 MaxPayload、MaxReadReq | Region 非零不重叠；各队列向量在中断表；路径 MPS 取最小值且符合预期 |
+| 地址翻译层（IOMMU/ATS/ACS/P2P） | 设备所属 IOMMU 组，P2P 是否放行 | `ls /sys/kernel/iommu_groups/`；`lspci -vvv -s <BDF>` 的 ACS 能力 | 设备在预期组且有 DMA 映射；需 P2P 时 ACS 允许转发 |
+| 应用层（带宽/延迟/队列） | 端到端带宽与延迟，是否达到理论区间 | `ib_write_bw`（需 RDMA 设备与驱动）；对照带宽核算模型 | 实测落在按公式推算的合理区间，差距可由协议开销与拓扑解释 |
+
+顺序不当，易在应用层反复调整配置，却忽视一条早已降宽的链路；链路层判定应作为起点。配置层不报错，只表现为大包吞吐偏低或中断集中于少数核心，须核对设备、Switch 与根端口，任一段 MPS 偏小都会压低整条路径。地址翻译层的问题多见于延迟偏高与 CPU 占用异常，应检查分组与 P2P；应用层须在上三层确认。
+
+### 命令与寄存器速查表
+
+下表一行一条命令汇总常用工具与关键字段；仅在相应能力或驱动存在时可用者已注明。
+
+| 命令或路径 | 用途 | 关键字段或说明 |
+| --- | --- | --- |
+| `lspci -tv` | 树形拓扑 | 缩进反映 RC、桥与设备层级，判断共享上游与 NUMA 归属 |
+| `lspci -vvv -s <BDF>` | 详细能力 | Region（BAR）、Capabilities、LnkCap/LnkSta、DevCtl 的 MPS/MRRS、MSI-X、AER（UESta/CESta/HeaderLog）、ACS |
+| `/sys/bus/pci/devices/<BDF>/current_link_speed`、`current_link_width` | 当前速率与宽度 | 便于采集；空闲时速率可能因 ASPM 偏低，宽度更可靠 |
+| `/proc/interrupts` | 各处理器中断计数 | 向量名与每向量计数，核对亲和性与负载分布 |
+| `/proc/iomem` | 物理地址分配 | 设备 BAR 区间与 BDF，核对窗口与重叠 |
+| `/sys/kernel/iommu_groups/` | IOMMU 分组 | 组内设备列表，判断隔离与直通边界；仅 IOMMU 启用时存在 |
+| `nvidia-smi topo -m` | GPU 拓扑矩阵 | 标注 GPU 与网卡间的 PCIe、Switch 与 NVLink 关系；仅 NVIDIA 环境 |
+| `dmesg` | 内核日志 | aer 驱动的 severity、type、BDF，及链路训练与热插拔事件 |
+| `/sys/bus/pci/devices/<BDF>/aer_dev_*` | AER 计数 | `aer_dev_correctable`、`aer_dev_fatal`、`aer_dev_nonfatal`；仅 AER 驱动绑定时存在 |
+| `ib_write_bw` | RDMA 带宽测试 | BW average、msg rate；需 RDMA 设备与驱动，结果随硬件而变 |
+
+### 收尾
+
+回到全文判断：PCIe 的本质，是把 CPU 的内存语义扩展为设备发起的事务；RDMA 网卡的带宽、延迟与可靠性上限，由这条路径的每一层与拓扑共同决定。九步与决策树正是这一判断的展开：链路给出速率与宽度，事务层给出封装与 posted 与否，地址翻译给出可达与隔离，完成与中断给出延迟下限。
+
+面对新设备或新代际，方法不变：沿「分层事务路径」核对，从拓扑与链路的实际协商值开始，经配置使能、地址翻译到应用层带宽与延迟，逐层比对能力上限与状态。新代际只改参数，不改层的划分；每层有「能力—状态—判定」的对应，问题便可定位到具体一层。
+
+延伸阅读按主题：性能方向可深入带宽核算、延迟分解与 NUMA 归属；虚拟化方向可关注 SR-IOV、IOMMU 直通与 ATS 的行为；GPU 互连方向可考察 GPU 与网卡同置同一 Switch、点对点与 NVLink 的边界。三者都以分层路径为骨架，只是各层变量不同。
+
+小结：全链路复盘把一次 RDMA Write 拆成九个步骤，对应 BAR/MMIO、DMA/IOVA、TLP、链路与物理层、地址翻译、完成与中断等机制；排障决策树按链路、配置、地址翻译、应用四层给出「先看什么、用什么命令、判定标准」；速查表集中常用工具与字段。分层事务路径既是理解 PCIe 的框架，也是新设备定位问题的方法。
