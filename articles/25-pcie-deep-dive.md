@@ -547,35 +547,35 @@ Gen4 x16 与 Gen5 x8 的速率与宽度之积同为 256 GT/s，因此带宽相�
 
 ## 9. RAS 与可靠性
 
-链路层以序号、LCRC 与重放把多数比特错误吸收在本地，因此一块长期运行的 RDMA 网卡可能在应用毫无察觉时已历经若干次链路重传。哪些错误被链路层消化，哪些逸出并被记录，记录之后又如何被隔离与恢复。本章围绕可靠性、可用性与可维护性（Reliability, Availability and Serviceability，RAS）说明错误分级、AER 上报、下游端口隔离、热插拔与功能级复位以及降速排查。
+链路层以序号、LCRC 与重放把多数比特错误吸收在本地，因此一块长期运行的 RDMA 网卡可能在应用毫无察觉时已历经若干次链路重传。哪些错误被链路层吸收，哪些逸出并被记录，记录之后又如何被隔离与恢复。本章围绕可靠性、可用性与可维护性（Reliability, Availability and Serviceability，RAS）说明错误分级、AER 上报、下游端口隔离、热插拔与功能级复位以及降速排查。
 
 ### 错误分级
 
-PCIe 把错误分为可纠正（Correctable）与不可纠正（Uncorrectable）两类，后者按严重程度再分为非致命（Non-Fatal）与致命（Fatal）两级，合为三类，依据是错误对数据完整性与链路可用性的影响。
+PCIe 把错误分为可纠正（Correctable）与不可纠正（Uncorrectable）两类，后者按严重程度再分为非致命（Non-Fatal）与致命（Fatal）两级，合为三类。
 
-可纠正错误指硬件能自行检测并恢复、不造成数据丢失的错误，典型来源位于链路层：TLP 的 LCRC 校验失败（Bad TLP）、DLLP 校验失败（Bad DLLP）、重放定时器超时（Replay Timer Timeout）与接收端符号错误（Receiver Error）。它们在链路层即被确认/否定确认（ACK/NAK）与重放吸收，事务经重传后照常完成，对事务层透明；仍被记录，是因为频繁出现预示链路余量不足。
+可纠正错误指硬件能自行检测并恢复、不造成数据丢失的错误，典型来源位于链路层与物理层：TLP 的 LCRC 校验失败（Bad TLP）、DLLP 校验失败（Bad DLLP）、重放定时器超时（Replay Timer Timeout），以及接收端符号错误（Receiver Error，属物理层）。它们在链路层即被确认/否定确认（ACK/NAK）与重放吸收，事务经重传后照常完成，对事务层透明；仍被记录，是因为频繁出现预示链路余量不足。
 
 不可纠正非致命错误使一次事务无法正确完成，却不破坏链路的继续运行，以未支持请求（Unsupported Request，UR）和完成超时（Completion Timeout）为代表：前者指目标不识别请求的类型或地址，后者指发起方在预定时间内未收到完成包。此类错误使该笔事务失败或返回错误完成，链路仍可承载后续事务。
 
 不可纠正致命错误表明链路可信性受损，可能伴随数据损坏，畸形 TLP（Malformed TLP）、数据链路协议错误（Data Link Protocol Error）、意外链路断开（Surprise Down）与流控协议错误（Flow Control Protocol Error）均属此类。出现后链路不宜继续承载数据，通常需要复位乃至重新训练。
 
-三类的默认处理各异：可纠正错误记录后继续，非致命错误完成该笔事务的错误处理而链路继续，致命错误则可能触发隔离与复位。不可纠正错误严重度寄存器（Uncorrectable Error Severity Register）允许逐位把某一错误配置为致命或非致命，故分类可由软件调整。
+三类的默认处理各异：可纠正错误记录后继续，非致命错误完成该笔事务的错误处理而链路继续，致命错误则可能触发隔离与复位。不可纠正错误严重度寄存器（Uncorrectable Error Severity Register）可逐位配置每个错误的严重度，故分类可由软件调整。
 
-须厘清链路层重传与 AER 上报的关系。ACK/NAK 与重放先于 AER 处理绝大多数丢失或损坏的 TLP，只有错误逸出链路层（如重放多次失败、TLP 结构非法、目标无法解析）或链路层自身发生协议错误时，才经 AER 上报。故可纠正 AER 事件频繁出现，往往不是应用出错，而是链路处于临界状态的信号。
+须厘清链路层重传与 AER 上报的关系。ACK/NAK 与重放先在数据面恢复可纠正的比特错误，这些链路层检测事件本身即以可纠正错误（Bad TLP、Bad DLLP、Replay Timer Timeout 等）记入 AER；只有链路层无法恢复的错误（如 TLP 结构非法、目标无法解析）才升级为不可纠正错误，经错误消息上报。故可纠正 AER 事件频繁出现，往往不是应用出错，而是链路处于临界状态的信号。
 
 ### AER 能力与寄存器
 
 高级错误报告（Advanced Error Reporting，AER）以扩展能力形式出现在配置空间，扩展能力标识为 0x0001。其寄存器分两组：不可纠正错误一侧含状态（Uncorrectable Error Status）、掩码（Uncorrectable Error Mask）与严重度（Uncorrectable Error Severity），可纠正错误一侧含状态（Correctable Error Status）与掩码（Correctable Error Mask）。状态寄存器每位置一表示对应错误发生，写 1 清除；掩码位置 1 则屏蔽报告；严重度决定某一不可纠正错误按致命还是非致命上报。
 
-头部日志（Header Log）保存首个与不可纠正错误关联的 TLP 头部，共 4 个双字（Double Word，DW，16 字节），含发起方标识（Requester ID）、地址与事务类型，供定位出错请求；可纠正错误通常不写头部日志。
+头部日志（Header Log）保存首个与不可纠正错误关联的 TLP 头部，共 4 个双字（Double Word，DW，16 字节），含发起方标识（Requester ID）、地址与事务类型，供定位出错请求。
 
-上报路径如下：设备置位状态寄存器后，若对应掩码未屏蔽，则按严重度发送错误消息 TLP——可纠正发 ERR_CORR，非致命发 ERR_NONFATAL，致命发 ERR_FATAL，消息的 Requester ID 即错误来源（Error Source ID）。消息沿上行经 Switch 逐级转发，Switch 与根端口各自也可记录；根端口把来源记入根错误状态寄存器，并按根错误命令寄存器的使能位决定是否产生中断，操作系统 AER 服务（Linux 的 aer 驱动）随即读取状态、写日志并触发恢复。
+上报路径如下：设备置位状态寄存器后，若对应 AER 掩码与 Device Control 的错误报告使能位均允许，则按严重度发送错误消息 TLP——可纠正发 ERR_COR，非致命发 ERR_NONFATAL，致命发 ERR_FATAL，消息的 Requester ID 即错误来源（Error Source ID）。消息沿上行经 Switch 逐级转发，Switch 与根端口各自也可记录；根端口把来源记入错误源标识寄存器，并在根错误状态寄存器记录错误类型，再按根错误命令寄存器的使能位决定是否产生中断，操作系统 AER 服务（Linux 的 aer 驱动）随即读取状态、写日志并触发恢复。
 
-常见可纠正错误与链路层事件直接对应：Bad TLP 对应 LCRC 校验失败的 TLP，Bad DLLP 对应校验失败的 DLLP，Replay Timer Timeout 对应发送方在预期时间内未收到 ACK 而主动重放；三者均被链路层吸收，却在 AER 状态寄存器留下计数。常见不可纠正错误中，Malformed TLP 指头部字段非法（如长度与头类型不符），Completion Timeout 指等待完成包超时，Unsupported Request 指目标无法处理该请求，三者默认严重度分别为致命、非致命、非致命。
+可纠正错误多与链路层事件对应：Bad TLP 对应 LCRC 校验失败的 TLP，Bad DLLP 对应校验失败的 DLLP，Replay Timer Timeout 对应发送方在预期时间内未收到 ACK 而主动重放；三者均被链路层吸收，却在 AER 状态寄存器留下计数。常见不可纠正错误中，Malformed TLP 指头部字段非法（如长度与头类型不符），Completion Timeout 指等待完成包超时，Unsupported Request 指目标无法处理该请求，三者默认严重度分别为致命、非致命、非致命。
 
 ### DPC
 
-未屏蔽的不可纠正错误若任其向上游扩散，可能污染上游链路、触发级联错误，使故障范围难以界定。下游端口隔离（Downstream Port Containment，DPC）正对此而设：它位于下行端口（Downstream Port，如 Switch 下游端口或根端口），检测到触发条件即主动禁用其下游链路，把错误约束在被隔离的一段之内。
+未屏蔽的不可纠正错误若向上游扩散，可能污染上游链路、触发级联错误，使故障范围难以界定。下游端口隔离（Downstream Port Containment，DPC）正对此而设：它位于下行端口（Downstream Port，如 Switch 下游端口或根端口），检测到触发条件即主动禁用其下游链路，把错误约束在被隔离的一段之内。
 
 触发条件由 DPC 触发使能位配置，来源有三：端口自身检测到未屏蔽的不可纠正错误、端口收到下游的 ERR_NONFATAL 或 ERR_FATAL 消息、软件写入触发位。触发后端口将下游链路置于禁用状态、阻断其上的 TLP，并在 DPC 状态寄存器记录触发原因，同时可产生中断通知软件；错误不再向上游传播，上游链路与根复合体保持可用。
 
@@ -585,7 +585,7 @@ DPC 与热插拔、驱动恢复协同工作。链路被隔离后，端口可产�
 
 热插拔（Hot-Plug）使插槽可在系统运行中增减设备，其控制面集中于插槽所在端口的能力结构。插槽控制寄存器（Slot Control Register）使能注意按钮按下（Attention Button Pressed）、电源故障（Power Fault Detected）与存在检测变化（Presence Detect Changed）等事件，插槽状态寄存器（Slot Status Register）记录之。注意按钮（Attention Button）供操作者在插拔前请求系统准备，电源指示灯（Power Indicator）显示插槽是否上电，注意指示灯（Attention Indicator）提示需关注的状态。操作系统收到事件后按序断电、移除或上电、枚举设备。热插拔适合整块设备的增减与替换，粒度是插槽。
 
-功能级复位（Function Level Reset，FLR）的粒度是一个功能。它由设备控制寄存器（Device Control Register）中的启动功能级复位位触发，仅复位该功能的内部状态与配置空间（粘滞位除外），不影响同一设备的其他功能，也不复位链路。驱动在设备挂起、固件异常或需重新初始化时，可先卸载再对功能发起 FLR，使其回到初始状态后重新初始化，无需复位整条链路或整个插槽。FLR 以设备声明支持（设备能力寄存器中的 FLR 支持位）为前提，且完成需要时间，软件须等待其结束。其局限在于只作用于功能一级，无法修复链路层或共享资源的问题；若故障源于链路或上游端口，FLR 无济于事。SR-IOV 的虚拟功能（Virtual Function，VF）亦以 FLR 作为复位手段。
+功能级复位（Function Level Reset，FLR）的粒度是一个功能。它由设备控制寄存器（Device Control Register）中的启动功能级复位位触发，仅复位该功能的内部状态与配置空间（粘滞位除外），不影响同一设备的其他功能，也不复位链路。驱动在设备挂起、固件异常或需重新初始化时，可先卸载再对功能发起 FLR，使其回到初始状态后重新初始化，无需复位整条链路或整个插槽。FLR 以设备声明支持（设备能力寄存器中的 FLR 支持位）为前提，且完成需要时间，软件须等待其结束。其局限在于只作用于功能一级，无法修复链路层或共享资源的问题；若故障源于链路或上游端口，FLR 无法解决。SR-IOV 的虚拟功能（Virtual Function，VF）亦以 FLR 作为复位手段。
 
 ### 链路重训练与降速的排查
 
@@ -595,15 +595,15 @@ DPC 与热插拔、驱动恢复协同工作。链路被隔离后，端口可产�
 
 降速与降宽的成因可分几类：信号完整性不足，如走线过长、连接器或线缆质量不佳；插槽或转接卡通道布设不全；设备与插槽能力不匹配，如设备仅支持较窄链路或较低代际；以及均衡失败导致训练未达目标速率。排查时先核对 LnkCap 与 LnkSta，再结合插槽、线缆与设备能力逐项排除。
 
-需注意重训练会短暂中断链路。训练期间 TLP 暂停，已发出未确认的 TLP 留在重放缓冲区，待链路回到正常工作状态后重发；对上层表现为一次延迟尖峰而非数据丢失。频繁重训提示链路余量不足，应作为需要处理的信号。
+需注意重训练会短暂中断链路。训练期间 TLP 暂停，已发出未确认的 TLP 留在重放缓冲区，待链路恢复后重发；对上层表现为一次延迟尖峰而非数据丢失。频繁重训提示链路余量不足，应作为需要处理的信号。
 
 ### 观测命令（可选验证）
 
-AER 事件首先出现在内核日志中。`dmesg` 里由 aer 驱动输出的行通常标注 severity（Corrected、Uncorrected Non-Fatal 或 Uncorrected Fatal）、type（如 Physical Layer、Transaction Layer）、设备 BDF 与 error status/mask 字段，后者以十六进制给出状态与掩码寄存器的取值，不可纠正错误还附带 TLP 头部；这些字段分别对应前述状态寄存器与头部日志。
+AER 事件首先出现在内核日志中。`dmesg` 里由 aer 驱动输出的行通常标注 severity（`Correctable`、`Uncorrectable (Non-Fatal)` 或 `Uncorrectable (Fatal)`）、type（如 Physical Layer、Transaction Layer）、设备 BDF 与 error status/mask 字段，后者以十六进制给出状态与掩码寄存器的取值，不可纠正错误还附带 TLP 头部；这些字段分别对应前述状态寄存器与头部日志。
 
-按设备聚合的计数可从 sysfs 直接读取：`/sys/bus/pci/devices/<BDF>/aer_dev_correctable`、`aer_dev_fatal`、`aer_dev_nonfatal` 三个文件分别列出可纠正、致命与非致命错误各子项的累计计数（如 BadTLP、BadDLLP、Timeout），其数值即 AER 状态寄存器对应位的累计次数。这些文件仅在 AER 驱动绑定该设备时存在。
+按设备聚合的计数可从 sysfs 直接读取：`/sys/bus/pci/devices/<BDF>/aer_dev_correctable`、`aer_dev_fatal`、`aer_dev_nonfatal` 三个文件分别列出可纠正、致命与非致命错误各子项的累计计数（如 BadTLP、BadDLLP、Timeout），为 AER 驱动按错误类型累计的计数。这些文件仅在 AER 驱动绑定该设备时存在。
 
-`rasdaemon` 是用户态的 RAS 事件收集守护进程，经内核跟踪点采集 AER 等事件，存入数据库并可按时间汇总报告，适合观察错误的频率与分布。`lspci -vvv -s <BDF>` 给出配置空间的即时快照：设备状态寄存器（Device Status，DevSta）一栏列出 Correctable Error Detected、Non-Fatal Error Detected、Fatal Error Detected、Unsupported Request Detected 等标志位，AER 能力块展开 UESta、UEMsk、UESv、CESta、CEMsk 与 HeaderLog。前者反映设备级错误标志，后者反映 AER 寄存器逐位状态，二者应相互印证。以上命令能否使用取决于硬件、驱动与内核配置，均为可选验证。
+`rasdaemon` 是用户态的 RAS 事件收集守护进程，经内核跟踪点采集 AER 等事件，存入数据库并可按时间汇总报告，适合观察错误的频率与分布。`lspci -vvv -s <BDF>` 给出配置空间的即时快照：设备状态寄存器（Device Status，DevSta）一栏列出 Correctable Error Detected、Non-Fatal Error Detected、Fatal Error Detected、Unsupported Request Detected 等标志位，AER 能力块展开 UESta、UEMsk、UESvrt、CESta、CEMsk 与 HeaderLog。前者反映设备级错误标志，后者反映 AER 寄存器逐位状态，二者应相互印证。以上命令能否使用取决于硬件、驱动与内核配置，均为可选验证。
 
 下图把 AER 与 DPC 的上报与隔离路径画在一起：左侧为产生错误的设备，中部为 Switch 或根端口的 AER 与 DPC 逻辑，右侧为系统日志与驱动恢复；箭头区分错误消息上报与 DPC 对下游链路的隔离，并以三种颜色标出可纠正、不可纠正非致命与不可纠正致命三条分支。
 
