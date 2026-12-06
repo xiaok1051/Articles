@@ -1,83 +1,77 @@
-<mxfile host="app.diagrams.net"><diagram id="mdvccz0k-964s" name="25-pcie-cfgspace">
-    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+<mxfile host="localhost">
+  <diagram id="jrsrr2rf-upir" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="800" pageHeight="560" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <mxCell id="2" parent="1" style="text;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="配置空间与 Capability 链表" vertex="1">
-          <mxGeometry height="26" width="340" x="230" y="6" as="geometry"/>
+        <mxCell id="title" parent="1" style="text;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="配置空间与 Capability 链表" vertex="1">
+          <mxGeometry height="28" width="380" x="210" y="10" as="geometry"/>
         </mxCell>
-        <mxCell id="3" parent="1" style="text;fontSize=13;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="4 KB 配置空间" vertex="1">
-          <mxGeometry height="22" width="190" x="40" y="34" as="geometry"/>
+        <mxCell id="lhdr" parent="1" style="text;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="4 KB 配置空间" vertex="1">
+          <mxGeometry height="20" width="180" x="35" y="40" as="geometry"/>
         </mxCell>
-        <mxCell id="4" parent="1" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="0x000 头部&lt;br&gt;（64 字节：Type 0 / Type 1）" vertex="1">
-          <mxGeometry height="116" width="190" x="40" y="58" as="geometry"/>
+        <mxCell id="hdr" parent="1" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="0x000 头部（64 B）&lt;br&gt;0x00–0x3F · Type 0 / Type 1&lt;br&gt;0x34：Capabilities Pointer" vertex="1">
+          <mxGeometry height="72" width="180" x="35" y="66" as="geometry"/>
         </mxCell>
-        <mxCell id="5" parent="1" style="rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="0x040 起&lt;br&gt;传统 Capability&lt;br&gt;（链表，4 字节对齐）" vertex="1">
-          <mxGeometry height="126" width="190" x="40" y="174" as="geometry"/>
+        <mxCell id="trad" parent="1" style="rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;whiteSpace=wrap;html=1;" value="0x040 起 传统能力区&lt;br&gt;0x40–0xFF，192 B&lt;br&gt;4 字节对齐" vertex="1">
+          <mxGeometry height="64" width="180" x="35" y="138" as="geometry"/>
         </mxCell>
-        <mxCell id="6" parent="1" style="rounded=0;fillColor=#ffe6cc;strokeColor=#d79b00;whiteSpace=wrap;html=1;" value="0x100 起&lt;br&gt;扩展 Capability&lt;br&gt;（4 KB 空间，16 位 ID）" vertex="1">
-          <mxGeometry height="220" width="190" x="40" y="300" as="geometry"/>
+        <mxCell id="exta" parent="1" style="rounded=0;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" value="0x100 起 扩展能力区&lt;br&gt;0x100–0xFFF，3840 B&lt;br&gt;16 位能力 ID · 12 位 next 偏移" vertex="1">
+          <mxGeometry height="104" width="180" x="35" y="202" as="geometry"/>
         </mxCell>
-        <mxCell id="7" parent="1" style="text;fontSize=11;fontStyle=2;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="0xFFF 配置空间结束" vertex="1">
-          <mxGeometry height="22" width="190" x="40" y="524" as="geometry"/>
+        <mxCell id="endx" parent="1" style="text;fontSize=9;fontStyle=2;fontColor=#666666;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="0xFFF（4 KB 空间末端）" vertex="1">
+          <mxGeometry height="16" width="180" x="35" y="310" as="geometry"/>
         </mxCell>
-        <mxCell id="8" parent="1" style="text;fontSize=12;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="传统 Capability 链表（从 0x34 开始）" vertex="1">
-          <mxGeometry height="22" width="340" x="300" y="40" as="geometry"/>
+        <mxCell id="lab1" parent="1" style="text;fontSize=12;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="传统 Capability 链表（自 0x34 开始）" vertex="1">
+          <mxGeometry height="20" width="430" x="245" y="42" as="geometry"/>
         </mxCell>
-        <mxCell id="9" parent="1" style="rounded=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;whiteSpace=wrap;html=1;" value="0x34&lt;br&gt;Capabilities Pointer" vertex="1">
-          <mxGeometry height="54" width="150" x="300" y="72" as="geometry"/>
+        <mxCell id="lab2" parent="1" style="text;fontSize=12;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="扩展 Capability 链表（自 0x100 开始）" vertex="1">
+          <mxGeometry height="20" width="430" x="245" y="198" as="geometry"/>
         </mxCell>
-        <mxCell id="10" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;whiteSpace=wrap;html=1;" value="PCI Express Cap.&lt;br&gt;（ID 0x10）&lt;br&gt;链路能力 LnkCap / 状态 LnkSta" vertex="1">
-          <mxGeometry height="64" width="212" x="520" y="66" as="geometry"/>
+        <mxCell id="ptr" parent="1" style="rounded=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" value="0x34&lt;br&gt;能力指针" vertex="1">
+          <mxGeometry height="62" width="86" x="245" y="70" as="geometry"/>
         </mxCell>
-        <mxCell id="11" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;whiteSpace=wrap;html=1;" value="MSI-X Cap.&lt;br&gt;（ID 0x11）&lt;br&gt;中断向量、Table 与 PBA" vertex="1">
-          <mxGeometry height="64" width="212" x="520" y="166" as="geometry"/>
+        <mxCell id="pcicap" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;whiteSpace=wrap;html=1;" value="PCIe 能力（ID 0x10）&lt;br&gt;链路能力 LnkCap / LnkSta" vertex="1">
+          <mxGeometry height="62" width="150" x="361" y="70" as="geometry"/>
         </mxCell>
-        <mxCell id="12" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;whiteSpace=wrap;html=1;" value="下一项偏移 = 0（链表结束）" vertex="1">
-          <mxGeometry height="38" width="212" x="520" y="266" as="geometry"/>
+        <mxCell id="msix" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;whiteSpace=wrap;html=1;" value="MSI-X 能力（ID 0x11）&lt;br&gt;中断向量 · Table / PBA" vertex="1">
+          <mxGeometry height="62" width="150" x="541" y="70" as="geometry"/>
         </mxCell>
-        <mxCell id="13" edge="1" parent="1" source="9" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;endArrow=classic;html=1;entryX=0;entryY=0.51563;entryDx=0;entryDy=0;" target="10" value="">
+        <mxCell id="end1" parent="1" style="rounded=0;fillColor=#f5f5f5;strokeColor=#999999;fontSize=9;whiteSpace=wrap;html=1;" value="next = 0&lt;br&gt;链表结束" vertex="1">
+          <mxGeometry height="62" width="62" x="721" y="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="ext" parent="1" style="rounded=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" value="0x100&lt;br&gt;扩展能力起点" vertex="1">
+          <mxGeometry height="62" width="80" x="245" y="226" as="geometry"/>
+        </mxCell>
+        <mxCell id="aer" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" value="AER（ID 0x0001）&lt;br&gt;错误分级与上报" vertex="1">
+          <mxGeometry height="62" width="110" x="349" y="226" as="geometry"/>
+        </mxCell>
+        <mxCell id="ats" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" value="ATS（ID 0x000F）&lt;br&gt;地址翻译缓存" vertex="1">
+          <mxGeometry height="62" width="110" x="483" y="226" as="geometry"/>
+        </mxCell>
+        <mxCell id="sriov" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" value="SR-IOV（ID 0x0010）&lt;br&gt;VF 数量与 VF BAR" vertex="1">
+          <mxGeometry height="62" width="110" x="617" y="226" as="geometry"/>
+        </mxCell>
+        <mxCell id="end2" parent="1" style="rounded=0;fillColor=#f5f5f5;strokeColor=#999999;fontSize=9;whiteSpace=wrap;html=1;" value="next = 0&lt;br&gt;结束" vertex="1">
+          <mxGeometry height="62" width="46" x="751" y="226" as="geometry"/>
+        </mxCell>
+        <mxCell id="a1" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="ptr" target="pcicap"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="a2" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="pcicap" target="msix"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="a3" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="msix" target="end1"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="a4" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="ext" target="aer"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="a5" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="aer" target="ats"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="a6" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="ats" target="sriov"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="a7" value="next" style="endArrow=block;endFill=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;strokeColor=#666666;" edge="1" parent="1" source="sriov" target="end2"><mxGeometry x="0" y="-10" relative="1" as="geometry"/></mxCell>
+        <mxCell id="d1" edge="1" parent="1" source="hdr" style="endArrow=none;startArrow=none;dashed=1;strokeColor=#9673a6;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="ptr">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="14" edge="1" parent="1" source="10" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=classic;fontSize=10;fontColor=#333333;html=1;" target="11" value="next">
+        <mxCell id="d2" edge="1" parent="1" source="exta" style="endArrow=none;startArrow=none;dashed=1;strokeColor=#9673a6;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="ext">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="15" edge="1" parent="1" source="11" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=classic;fontSize=10;fontColor=#333333;html=1;" target="12" value="next">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="16" edge="1" parent="1" source="4" style="edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;endArrow=classic;dashed=1;strokeColor=#9673a6;html=1;exitX=1;exitY=0.35345;exitDx=0;exitDy=0;" target="9" value="">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="17" parent="1" style="text;fontSize=12;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="扩展 Capability 链表（从 0x100 开始）" vertex="1">
-          <mxGeometry height="22" width="340" x="300" y="330" as="geometry"/>
-        </mxCell>
-        <mxCell id="18" parent="1" style="rounded=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;whiteSpace=wrap;html=1;" value="0x100&lt;br&gt;扩展链路起点" vertex="1">
-          <mxGeometry height="54" width="150" x="300" y="372" as="geometry"/>
-        </mxCell>
-        <mxCell id="19" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;whiteSpace=wrap;html=1;" value="AER&lt;br&gt;（ID 0x0001）&lt;br&gt;错误分级与上报" vertex="1">
-          <mxGeometry height="60" width="212" x="520" y="354" as="geometry"/>
-        </mxCell>
-        <mxCell id="20" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;whiteSpace=wrap;html=1;" value="ATS&lt;br&gt;（ID 0x000F）&lt;br&gt;地址翻译缓存" vertex="1">
-          <mxGeometry height="60" width="212" x="520" y="438" as="geometry"/>
-        </mxCell>
-        <mxCell id="21" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;whiteSpace=wrap;html=1;" value="SR-IOV&lt;br&gt;（ID 0x0010）&lt;br&gt;VF 数量与 VF BAR" vertex="1">
-          <mxGeometry height="60" width="212" x="520" y="522" as="geometry"/>
-        </mxCell>
-        <mxCell id="22" edge="1" parent="1" source="18" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;endArrow=classic;html=1;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="19" value="">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="23" edge="1" parent="1" source="19" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=classic;fontSize=10;fontColor=#333333;html=1;" target="20" value="next">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="24" edge="1" parent="1" source="20" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=classic;fontSize=10;fontColor=#333333;html=1;" target="21" value="next">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="25" edge="1" parent="1" source="6" style="edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;endArrow=classic;dashed=1;strokeColor=#9673a6;html=1;exitX=1;exitY=0.45;exitDx=0;exitDy=0;" target="18" value="">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="26" parent="1" style="text;fontSize=10;align=left;verticalAlign=top;fontColor=#333333;whiteSpace=wrap;html=1;" value="注：传统能力每项以 1 字节 ID 加 1 字节 next 偏移组成；扩展能力每项以 16 位 ID 加 12 位 next 偏移组成，指针为 0 即结束。" vertex="1">
-          <mxGeometry height="40" width="470" x="40" y="552" as="geometry"/>
+        <mxCell id="note" parent="1" style="text;fontSize=10;align=left;verticalAlign=top;fontColor=#555555;whiteSpace=wrap;html=1;" value="注：传统能力项首字节为 8 位 Capability ID，次字节为 8 位 next 偏移（4 字节对齐）；扩展能力项以 16 位能力 ID 开头，随后为版本与 12 位 next 偏移；next 为 0 表示链表结束。两类链表彼此独立。" vertex="1">
+          <mxGeometry height="36" width="750" x="35" y="336" as="geometry"/>
         </mxCell>
       </root>
     </mxGraphModel>
-  </diagram></mxfile>
+  </diagram>
+</mxfile>
