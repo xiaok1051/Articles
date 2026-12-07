@@ -291,7 +291,7 @@ posted 与 non-posted 的差别可概括如下。
 
 拆分事务也是延迟的来源。一次内存读的耗时至少包含请求送达与完成返回两段，即一次往返；对 doorbell 这类 posted 写，处理器发出即可返回，而驱动为取回 WQE 所依赖的 DMA 读，却要等完整往返后才能拿到数据。前文所述「以回读冲刷写序」的代价，正落在一次 non-posted 往返上。提高在途请求数（更大的 Tag 空间与更深的队列）可以把多次往返重叠起来，从而以并发掩盖单次往返的延迟。
 
-下图以泳道形式展示一次内存读的拆分事务：Requester 发出 MRd，经 Switch 转发到 Completer；Completer 读出数据后以 CplD 返回，Requester 按 Requester ID 与 Tag 完成配对。图中标注了请求与完成之间的等待时间，以及链路上实际占用的事务数量。
+下图以时序图展示一次内存读的拆分事务：Requester 发出 MRd，经 Switch 转发到 Completer；Completer 读出数据后以 CplD 返回，Requester 按 Requester ID 与 Tag 完成配对。图中标注了请求与完成之间的等待时间，以及链路上实际占用的事务数量。
 
 ![split transaction：请求与完成的分离](../images/25-pcie-split-txn.png)
 
@@ -305,13 +305,13 @@ posted 与 non-posted 的差别可概括如下。
 
 把上述规则投射到一块 RDMA 网卡，可以看清一次 WQE 提交在事务层的具体形态。驱动写 doorbell，是一次由处理器发起、目标为设备寄存器的 MMIO 写，属于 posted 的 32 位内存写；网卡取回 WQE，是一次由设备发起、目标为主机内存的 MRd，属于 non-posted，需等待 CplD 返回 WQE 内容；网卡读写数据缓冲区，同样是设备发起的 MRd 与 MWr；网卡把完成项写回 CQ，是一次 posted 的 MWr；最后由网卡发出的 MSI-X 中断，本质上也是一次 posted 的 MWr，其目标地址是中断表中登记的消息地址。逐项对应如下。
 
-| 动作 | 发起方 | 事务 | 类别 |
-| --- | --- | --- | --- |
-| 写 doorbell | 处理器 | MWr（32 位） | posted |
-| 取回 WQE | 设备 | MRd | non-posted |
-| 读写数据缓冲区 | 设备 | MRd / MWr | 读 non-posted，写 posted |
-| 写回 CQ | 设备 | MWr | posted |
-| MSI-X 中断 | 设备 | MWr（至消息地址） | posted |
+| 动作         | 发起方 | 事务         | 类别                    |
+| ---------- | --- | ---------- | --------------------- |
+| 写 doorbell | 处理器 | MWr（32 位）  | posted                |
+| 取回 WQE     | 设备  | MRd        | non-posted            |
+| 读写数据缓冲区    | 设备  | MRd / MWr  | 读 non-posted，写 posted |
+| 写回 CQ      | 设备  | MWr        | posted                |
+| MSI-X 中断   | 设备  | MWr（至消息地址） | posted                |
 
 这里的方向差异值得强调。处理器访问设备寄存器（doorbell、配置空间）时，发起方是处理器、目标是设备；而取 WQE、读写数据、写 CQ、发中断，发起方都是设备、目标是主机内存，与前者方向相反。上一章说 doorbell 与 MSI-X 都是内存写，在这一层看得更清楚：二者都是 posted 的内存写，区别只在发起方——doorbell 由处理器发往设备寄存器，MSI-X 由设备发往处理器侧的中断地址。正是这些设备发起的内存事务，构成了 RDMA 数据面在 PCIe 上的实际负载。
 
