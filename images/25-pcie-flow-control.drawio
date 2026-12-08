@@ -1,132 +1,39 @@
-<mxfile host="localhost">
-  <diagram id="ri21dyw8-t48m" name="Page-1">
-    <mxGraphModel dx="1436" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
-      <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-        <mxCell id="2" parent="1" style="text;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="PCIe 链路层：信用流控与重传" vertex="1">
-          <mxGeometry height="26" width="460" x="170" y="6" as="geometry"/>
-        </mxCell>
-        <mxCell id="3" parent="1" style="text;fontStyle=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" value="信用流控（Credit-Based Flow Control）" vertex="1">
-          <mxGeometry height="20" width="460" x="30" y="40" as="geometry"/>
-        </mxCell>
-        <mxCell id="4" parent="1" style="fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;whiteSpace=wrap;html=1;" value="信用类别" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="66" as="geometry"/>
-        </mxCell>
-        <mxCell id="5" parent="1" style="fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;whiteSpace=wrap;html=1;" value="单位" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="66" as="geometry"/>
-        </mxCell>
-        <mxCell id="6" parent="1" style="fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;whiteSpace=wrap;html=1;" value="发送端剩余" vertex="1">
-          <mxGeometry height="28" width="140" x="290" y="66" as="geometry"/>
-        </mxCell>
-        <mxCell id="7" parent="1" style="fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;whiteSpace=wrap;html=1;" value="接收端通告" vertex="1">
-          <mxGeometry height="28" width="140" x="430" y="66" as="geometry"/>
-        </mxCell>
-        <mxCell id="8" parent="1" style="fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;whiteSpace=wrap;html=1;" value="说明" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="66" as="geometry"/>
-        </mxCell>
-        <mxCell id="9" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="Posted Header" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="94" as="geometry"/>
-        </mxCell>
-        <mxCell id="10" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="1 个 TLP" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="94" as="geometry"/>
-        </mxCell>
-        <mxCell id="11" value="逐包递减" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="290" y="94" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="12" value="初始与回补" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="94" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="13" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="每个 posted TLP 扣 1" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="94" as="geometry"/>
-        </mxCell>
-        <mxCell id="14" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="Posted Data" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="122" as="geometry"/>
-        </mxCell>
-        <mxCell id="15" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="4 DW（16 B）" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="122" as="geometry"/>
-        </mxCell>
-        <mxCell id="16" value="逐包递减" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="290" y="122" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="17" value="初始与回补" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="122" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="18" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="按载荷长度扣减" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="122" as="geometry"/>
-        </mxCell>
-        <mxCell id="19" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="Non-Posted Header" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="150" as="geometry"/>
-        </mxCell>
-        <mxCell id="20" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="1 个 TLP" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="150" as="geometry"/>
-        </mxCell>
-        <mxCell id="21" value="逐包递减" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="290" y="150" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="22" value="初始与回补" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="150" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="23" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="每个 NP TLP 扣 1" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="150" as="geometry"/>
-        </mxCell>
-        <mxCell id="24" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="Non-Posted Data" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="178" as="geometry"/>
-        </mxCell>
-        <mxCell id="25" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="4 DW（16 B）" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="178" as="geometry"/>
-        </mxCell>
-        <mxCell id="26" value="逐包递减" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="290" y="178" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="27" value="初始与回补" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="178" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="28" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="按载荷长度扣减" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="178" as="geometry"/>
-        </mxCell>
-        <mxCell id="29" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="Completion Header" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="206" as="geometry"/>
-        </mxCell>
-        <mxCell id="30" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="1 个 TLP" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="206" as="geometry"/>
-        </mxCell>
-        <mxCell id="31" value="逐包递减" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="290" y="206" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="32" value="初始与回补" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="206" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="33" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="每个 Cpl TLP 扣 1" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="206" as="geometry"/>
-        </mxCell>
-        <mxCell id="34" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="Completion Data" vertex="1">
-          <mxGeometry height="28" width="150" x="30" y="234" as="geometry"/>
-        </mxCell>
-        <mxCell id="35" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="4 DW（16 B）" vertex="1">
-          <mxGeometry height="28" width="110" x="180" y="234" as="geometry"/>
-        </mxCell>
-        <mxCell id="36" value="逐包递减" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="290" y="234" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="37" value="初始与回补" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="430" y="234" width="140" height="28" as="geometry"/></mxCell>
-        <mxCell id="38" parent="1" style="fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" value="按载荷长度扣减" vertex="1">
-          <mxGeometry height="28" width="210" x="570" y="234" as="geometry"/>
-        </mxCell>
-        <mxCell id="39" value="InitFC1/InitFC2 交换初始信用；UpdateFC 回补可用信用。仅在所需类别的头/数据信用均足够时方可发送 TLP。" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="30" y="268" width="750" height="34" as="geometry"/></mxCell>
-        <mxCell id="40" parent="1" style="text;fontStyle=1;fontSize=12;align=left;verticalAlign=middle;fontColor=#b45f06;whiteSpace=wrap;html=1;" value="ACK / NAK 与重传（Retransmission）" vertex="1">
-          <mxGeometry height="20" width="460" x="30" y="310" as="geometry"/>
-        </mxCell>
-        <mxCell id="41" parent="1" style="rounded=0;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontStyle=1;whiteSpace=wrap;html=1;" value="发送端" vertex="1">
-          <mxGeometry height="56" width="76" x="30" y="370" as="geometry"/>
-        </mxCell>
-        <mxCell id="42" value="Sequence N" style="fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="140" y="373" width="104" height="50" as="geometry"/></mxCell>
-        <mxCell id="43" value="Sequence N+1" style="fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="254" y="373" width="104" height="50" as="geometry"/></mxCell>
-        <mxCell id="44" value="Sequence N+2" style="fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="368" y="373" width="104" height="50" as="geometry"/></mxCell>
-        <mxCell id="45" value="Sequence N+3" style="fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="482" y="373" width="104" height="50" as="geometry"/></mxCell>
-        <mxCell id="46" parent="1" style="rounded=0;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=10;whiteSpace=wrap;html=1;" value="接收端&lt;br&gt;LCRC / 序号" vertex="1">
-          <mxGeometry height="56" width="86" x="690" y="368" as="geometry"/>
-        </mxCell>
-        <mxCell id="47" edge="1" parent="1" source="41" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#d79b00;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="42">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="48" edge="1" parent="1" source="42" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#d79b00;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="43">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="49" edge="1" parent="1" source="43" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#d79b00;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="44">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="50" edge="1" parent="1" source="44" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#d79b00;endArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="45">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="51" edge="1" parent="1" source="45" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#d79b00;endArrow=block;exitX=1;exitY=0.5;html=1;entryX=0;entryY=0.53571;entryDx=0;entryDy=0;" target="46">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="52" value="ACK：累积确认至 Sequence N+1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#b45f06;fontSize=10;fontColor=#b45f06;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=0;html=1;" edge="1" parent="1" source="46" target="41"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="733" y="340"/><mxPoint x="68" y="340"/></Array></mxGeometry></mxCell>
-        <mxCell id="53" parent="1" style="fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;whiteSpace=wrap;html=1;" value="Replay Buffer：保留已发送、未确认的 TLP" vertex="1">
-          <mxGeometry height="44" width="372" x="140" y="500" as="geometry"/>
-        </mxCell>
-        <mxCell id="54" value="NAK：Sequence N+2 校验失败" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#b45f06;strokeWidth=1.5;fontSize=10;fontColor=#b45f06;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;html=1;" edge="1" parent="1" source="46" target="53"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="733" y="522"/></Array></mxGeometry></mxCell>
-        <mxCell id="55" value="重放 Sequence N+2 及后续" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;strokeColor=#b45f06;strokeWidth=1.5;fontSize=10;fontColor=#b45f06;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;html=1;" edge="1" parent="1" source="53" target="44"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="326" y="460"/><mxPoint x="420" y="460"/></Array></mxGeometry></mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
+<mxfile host="app.diagrams.net"><diagram id="zapwy7d7-chba" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="t" value="PCIe 链路层：信用流控与重传" style="text;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="200" y="10" width="400" height="28" as="geometry"/></mxCell>
+<mxCell id="hA" value="① 信用流控：发送前核对接收端可用信用" style="text;fontSize=12;fontStyle=1;align=left;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="46" width="720" height="20" as="geometry"/></mxCell>
+<mxCell id="txa" value="发送端 TX&lt;br&gt;维护可用信用计数" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="60" y="72" width="140" height="64" as="geometry"/></mxCell>
+<mxCell id="rxa" value="接收端 RX&lt;br&gt;按类别通告信用" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="600" y="72" width="140" height="64" as="geometry"/></mxCell>
+<mxCell id="a_up" value="TLP：按类别扣减头 / 数据信用" style="endArrow=block;endFill=1;strokeColor=#6c8ebf;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="200" y="92" as="sourcePoint"/><mxPoint x="600" y="92" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="a_down" value="InitFC1 / InitFC2（初始）· UpdateFC（回补）" style="endArrow=block;endFill=1;dashed=1;strokeColor=#6c8ebf;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="8" relative="1" as="geometry"><mxPoint x="600" y="116" as="sourcePoint"/><mxPoint x="200" y="116" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="th1" value="信用类别" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="60" y="150" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="th2" value="头信用" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="260" y="150" width="120" height="24" as="geometry"/></mxCell>
+<mxCell id="th3" value="数据信用" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="380" y="150" width="170" height="24" as="geometry"/></mxCell>
+<mxCell id="th4" value="接收缓冲" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="550" y="150" width="190" height="24" as="geometry"/></mxCell>
+<mxCell id="r1c1" value="Posted（写、消息）" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="60" y="174" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="r1c2" value="1 个 TLP" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="260" y="174" width="120" height="24" as="geometry"/></mxCell>
+<mxCell id="r1c3" value="4 DW（16 B）/ 单位" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="380" y="174" width="170" height="24" as="geometry"/></mxCell>
+<mxCell id="r1c4" value="独立 posted 队列" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="550" y="174" width="190" height="24" as="geometry"/></mxCell>
+<mxCell id="r2c1" value="Non-Posted（读、配置请求）" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="60" y="198" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="r2c2" value="1 个 TLP" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="260" y="198" width="120" height="24" as="geometry"/></mxCell>
+<mxCell id="r2c3" value="4 DW（16 B）/ 单位" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="380" y="198" width="170" height="24" as="geometry"/></mxCell>
+<mxCell id="r2c4" value="独立 NP 队列" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="550" y="198" width="190" height="24" as="geometry"/></mxCell>
+<mxCell id="r3c1" value="Completion（完成包）" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="60" y="222" width="200" height="24" as="geometry"/></mxCell>
+<mxCell id="r3c2" value="1 个 TLP" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="260" y="222" width="120" height="24" as="geometry"/></mxCell>
+<mxCell id="r3c3" value="4 DW（16 B）/ 单位" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="380" y="222" width="170" height="24" as="geometry"/></mxCell>
+<mxCell id="r3c4" value="独立完成队列" style="rounded=0;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=9;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="550" y="222" width="190" height="24" as="geometry"/></mxCell>
+<mxCell id="tabnote" value="三组事务各含头、数据两类信用，合计六类；仅当所用类别的头信用与数据信用均足够时方可发送。例：256 B 的 posted 写消耗 1 个头信用与 16 个数据信用。" style="text;fontSize=9;align=left;verticalAlign=top;fontColor=#555555;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="60" y="250" width="680" height="30" as="geometry"/></mxCell>
+<mxCell id="hB" value="② ACK / NAK 与重传：出错后如何补齐" style="text;fontSize=12;fontStyle=1;align=left;verticalAlign=middle;fontColor=#b45f06;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="296" width="720" height="20" as="geometry"/></mxCell>
+<mxCell id="txb" value="发送端 TX&lt;br&gt;Replay Buffer" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="65" y="318" width="150" height="40" as="geometry"/></mxCell>
+<mxCell id="rxb" value="接收端 RX&lt;br&gt;LCRC / 序号检查" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="585" y="318" width="150" height="40" as="geometry"/></mxCell>
+<mxCell id="lbtx" style="endArrow=none;dashed=1;strokeColor=#999999;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="140" y="358" as="sourcePoint"/><mxPoint x="140" y="590" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lbrx" style="endArrow=none;dashed=1;strokeColor=#999999;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="660" y="358" as="sourcePoint"/><mxPoint x="660" y="590" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s1" value="TLP N" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="140" y="386" as="sourcePoint"/><mxPoint x="660" y="386" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s2" value="TLP N+1" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="140" y="416" as="sourcePoint"/><mxPoint x="660" y="416" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s3" value="ACK：累积确认至 N+1" style="endArrow=block;endFill=1;dashed=1;strokeColor=#2e8b57;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="660" y="446" as="sourcePoint"/><mxPoint x="140" y="446" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s4" value="TLP N+2" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="140" y="476" as="sourcePoint"/><mxPoint x="660" y="476" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s5" value="TLP N+3" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="140" y="506" as="sourcePoint"/><mxPoint x="660" y="506" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s6" value="NAK（N+2）" style="endArrow=block;endFill=1;dashed=1;strokeColor=#b85450;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="660" y="536" as="sourcePoint"/><mxPoint x="140" y="536" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="s7" value="重放 N+2、N+3" style="endArrow=block;endFill=1;dashed=1;strokeColor=#b85450;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="140" y="566" as="sourcePoint"/><mxPoint x="660" y="566" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="f1" value="✗ LCRC 校验失败" style="text;fontSize=8;align=left;verticalAlign=middle;fontColor=#b85450;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="666" y="464" width="120" height="14" as="geometry"/></mxCell>
+<mxCell id="f2" value="✗ 序号不连续，丢弃" style="text;fontSize=8;align=left;verticalAlign=middle;fontColor=#b85450;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="666" y="494" width="120" height="14" as="geometry"/></mxCell>
+<mxCell id="n1" value="注：实线表示 TLP，虚线表示链路层 DLLP（InitFC/UpdateFC、ACK/NAK）。" style="text;fontSize=9;align=left;verticalAlign=top;fontColor=#555555;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="65" y="598" width="700" height="14" as="geometry"/></mxCell>
+<mxCell id="n2" value="Replay Buffer 保留已发出但未确认的 TLP；ACK 到达即释放，NAK 或重放定时器超时触发重放。" style="text;fontSize=9;align=left;verticalAlign=top;fontColor=#555555;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="65" y="614" width="700" height="14" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>
