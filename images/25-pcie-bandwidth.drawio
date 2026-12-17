@@ -1,52 +1,15 @@
-<mxfile host="localhost">
-  <diagram id="pcie-bw-ch8" name="Page-1">
-    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1080" pageHeight="400" math="0" shadow="0">
-      <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-        <mxCell id="2" parent="1" style="text;fontSize=15;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="PCIe 带宽核算：从原始速率到有效载荷带宽" vertex="1">
-          <mxGeometry height="28" width="620" x="40" y="12" as="geometry"/>
-        </mxCell>
-        <mxCell id="3" parent="1" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#1f4e79;" value="① 原始传输速率：32 GT/s × 16 ÷ 8" vertex="1">
-          <mxGeometry height="20" width="460" x="40" y="60" as="geometry"/>
-        </mxCell>
-        <mxCell id="4" parent="1" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" value="64.0 GB/s" vertex="1">
-          <mxGeometry height="30" width="300" x="40" y="84" as="geometry"/>
-        </mxCell>
-        <mxCell id="5" parent="1" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#1f4e79;" value="② 扣除物理层编码开销：× 0.9846（128b/130b）" vertex="1">
-          <mxGeometry height="20" width="460" x="40" y="134" as="geometry"/>
-        </mxCell>
-        <mxCell id="6" parent="1" style="rounded=0;fillColor=#bcd4ea;strokeColor=#6c8ebf;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" value="63.0 GB/s" vertex="1">
-          <mxGeometry height="30" width="295" x="40" y="158" as="geometry"/>
-        </mxCell>
-        <mxCell id="7" parent="1" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#1f4e79;" value="③ 扣除 TLP 开销：× 91.4%（MPS 256 B）" vertex="1">
-          <mxGeometry height="20" width="460" x="40" y="208" as="geometry"/>
-        </mxCell>
-        <mxCell id="8" parent="1" style="rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;fontStyle=1;whiteSpace=wrap;html=1;" value="57.6 GB/s" vertex="1">
-          <mxGeometry height="30" width="270" x="40" y="232" as="geometry"/>
-        </mxCell>
-        <mxCell id="9" parent="1" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#6c8ebf;" value="核算公式" vertex="1">
-          <mxGeometry height="20" width="440" x="590" y="60" as="geometry"/>
-        </mxCell>
-        <mxCell id="10" parent="1" style="rounded=0;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;spacingLeft=10;" value="每方向有效带宽 = 速率 × 宽度 × 编码效率 ÷ 8（GB/s）&#10;应用可见带宽 ≈ 有效带宽 × 有效载荷效率" vertex="1">
-          <mxGeometry height="66" width="440" x="590" y="84" as="geometry"/>
-        </mxCell>
-        <mxCell id="11" parent="1" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#b45f06;" value="三种配置（单向理论值）" vertex="1">
-          <mxGeometry height="18" width="440" x="590" y="168" as="geometry"/>
-        </mxCell>
-        <mxCell id="12" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="Gen4 x16：16 × 16 × 0.9846 ÷ 8 ≈ 31.5 GB/s" vertex="1">
-          <mxGeometry height="22" width="440" x="590" y="192" as="geometry"/>
-        </mxCell>
-        <mxCell id="13" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="Gen5 x8：32 × 8 × 0.9846 ÷ 8 ≈ 31.5 GB/s" vertex="1">
-          <mxGeometry height="22" width="440" x="590" y="218" as="geometry"/>
-        </mxCell>
-        <mxCell id="14" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="Gen5 x16：32 × 16 × 0.9846 ÷ 8 ≈ 63.0 GB/s" vertex="1">
-          <mxGeometry height="22" width="440" x="590" y="244" as="geometry"/>
-        </mxCell>
-        <mxCell id="15" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;fontColor=#666666;" value="说明：条形长度与标注数值成比例；数值均按公式推算的理论值或估算值，未采用任何实测数据。" vertex="1">
-          <mxGeometry height="30" width="1000" x="40" y="300" as="geometry"/>
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
+<mxfile host="app.diagrams.net"><diagram id="tjvmbn7a-874n" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="t" value="PCIe 带宽核算：从原始速率到有效载荷带宽" style="text;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="150" y="8" width="500" height="26" as="geometry"/></mxCell>
+<mxCell id="r1lab" value="① 原始传输速率（Gen5 x16）：32 GT/s × 16 ÷ 8" style="text;fontSize=10;fontStyle=1;align=left;verticalAlign=middle;fontColor=#1f4e79;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="50" width="460" height="16" as="geometry"/></mxCell>
+<mxCell id="bar1" value="64.0 GB/s" style="rounded=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="68" width="440" height="32" as="geometry"/></mxCell>
+<mxCell id="r2lab" value="② 扣除物理层编码开销：× 0.9846（128b/130b）" style="text;fontSize=10;fontStyle=1;align=left;verticalAlign=middle;fontColor=#1f4e79;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="116" width="460" height="16" as="geometry"/></mxCell>
+<mxCell id="bar2" value="63.0 GB/s" style="rounded=0;fillColor=#bcd4ea;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="134" width="433" height="32" as="geometry"/></mxCell>
+<mxCell id="r3lab" value="③ 扣除 TLP 开销：× 91.4%（MPS 256 B）" style="text;fontSize=10;fontStyle=1;align=left;verticalAlign=middle;fontColor=#1f4e79;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="182" width="460" height="16" as="geometry"/></mxCell>
+<mxCell id="bar3" value="57.6 GB/s" style="rounded=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="200" width="396" height="32" as="geometry"/></mxCell>
+<mxCell id="rh1" value="核算公式" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="520" y="50" width="240" height="16" as="geometry"/></mxCell>
+<mxCell id="c1" value="每方向有效带宽 = 速率 × 宽度 × 编码效率 ÷ 8&lt;br&gt;应用可见带宽 ≈ 有效带宽 × 有效载荷效率" style="rounded=0;fillColor=#f5f5f5;strokeColor=#999999;fontSize=9;whiteSpace=wrap;html=1;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="520" y="68" width="240" height="56" as="geometry"/></mxCell>
+<mxCell id="rh2" value="三种配置（单向理论值）" style="text;fontSize=11;fontStyle=1;align=left;verticalAlign=middle;fontColor=#b45f06;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="520" y="138" width="240" height="16" as="geometry"/></mxCell>
+<mxCell id="c2" style="rounded=0;fillColor=#f5f5f5;strokeColor=#999999;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="520" y="158" width="240" height="74" as="geometry"/></mxCell>
+<mxCell id="g1" value="Gen4 x16：16 × 16 × 0.9846 ÷ 8 ≈ 31.5 GB/s" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="528" y="166" width="224" height="16" as="geometry"/></mxCell>
+<mxCell id="g2" value="Gen5 x8：32 × 8 × 0.9846 ÷ 8 ≈ 31.5 GB/s" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="528" y="186" width="224" height="16" as="geometry"/></mxCell>
+<mxCell id="g3" value="Gen5 x16：32 × 16 × 0.9846 ÷ 8 ≈ 63.0 GB/s" style="text;fontSize=9;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="528" y="206" width="224" height="16" as="geometry"/></mxCell>
+<mxCell id="note" value="注：第 ③ 步取 MPS 256 B：有效载荷效率 = 256 ÷（256 + 24）≈ 91.4%，固定开销 24 B = 16 B 头部 + 4 B LCRC + 4 B 序号与封装。&lt;br&gt;MPS 1024 B 时效率为 97.7%，应用可见带宽约 61.6 GB/s；条形长度与标注数值成比例。&lt;br&gt;数值均为按公式推算的理论值或估算值，未采用任何实测数据。" style="text;fontSize=9;align=left;verticalAlign=top;fontColor=#555555;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="246" width="720" height="44" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>
