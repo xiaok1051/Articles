@@ -1,120 +1,29 @@
-<mxfile host="localhost">
-  <diagram id="pcie-aer-ch9" name="Page-1">
-    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="800" pageHeight="560" math="0" shadow="0">
-      <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-        <mxCell id="2" parent="1" style="text;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" value="PCIe 可靠性：AER 错误上报与 DPC 隔离" vertex="1">
-          <mxGeometry height="26" width="470" x="165" y="10" as="geometry"/>
-        </mxCell>
-        <mxCell id="3" parent="1" style="text;fontStyle=1;fontSize=11;align=center;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" value="错误源设备" vertex="1">
-          <mxGeometry height="18" width="170" x="30" y="52" as="geometry"/>
-        </mxCell>
-        <mxCell id="4" parent="1" style="text;fontStyle=1;fontSize=11;align=center;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" value="AER 与 DPC（Switch / 根端口）" vertex="1">
-          <mxGeometry height="18" width="240" x="280" y="52" as="geometry"/>
-        </mxCell>
-        <mxCell id="5" parent="1" style="text;fontStyle=1;fontSize=11;align=center;verticalAlign=middle;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" value="系统日志与驱动恢复" vertex="1">
-          <mxGeometry height="18" width="190" x="590" y="52" as="geometry"/>
-        </mxCell>
-
-        <mxCell id="10" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;whiteSpace=wrap;html=1;" value="错误源设备（Endpoint）&lt;br&gt;如 RDMA 网卡、GPU&lt;br&gt;—&lt;br&gt;AER 状态寄存器" vertex="1">
-          <mxGeometry height="140" width="170" x="30" y="90" as="geometry"/>
-        </mxCell>
-
-        <mxCell id="11" value="AER 逻辑（下行端口 / 根端口）&lt;br&gt;UESta / UEMsk / UESvrt&lt;br&gt;CESta / CEMsk&lt;br&gt;Header Log" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="280" y="70" width="240" height="100" as="geometry"/></mxCell>
-        <mxCell id="12" value="DPC 逻辑（下行端口）&lt;br&gt;Trigger / Status&lt;br&gt;禁用下游链路" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="280" y="215" width="240" height="95" as="geometry"/></mxCell>
-
-        <mxCell id="13" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;whiteSpace=wrap;html=1;" value="AER 日志&lt;br&gt;dmesg / sysfs&lt;br&gt;rasdaemon" vertex="1">
-          <mxGeometry height="95" width="190" x="590" y="75" as="geometry"/>
-        </mxCell>
-        <mxCell id="14" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;whiteSpace=wrap;html=1;" value="驱动恢复 / 热插拔&lt;br&gt;FLR / 总线复位" vertex="1">
-          <mxGeometry height="95" width="190" x="590" y="215" as="geometry"/>
-        </mxCell>
-        <mxCell id="15" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;whiteSpace=wrap;html=1;" value="下游链路 / 设备（被隔离）" vertex="1">
-          <mxGeometry height="55" width="180" x="310" y="370" as="geometry"/>
-        </mxCell>
-
-        <mxCell id="20" parent="1" style="endArrow=block;endFill=1;strokeColor=#2e8b57;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="ERR_COR" edge="1"><mxGeometry relative="1" as="geometry"><mxPoint x="200" y="120" as="sourcePoint"/><mxPoint x="280" y="100" as="targetPoint"/></mxGeometry></mxCell>
-        <mxCell id="21" parent="1" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="ERR_NONFATAL" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="200" y="155" as="sourcePoint"/>
-            <mxPoint x="280" y="130" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="22" parent="1" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=2;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="ERR_FATAL" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="200" y="190" as="sourcePoint"/>
-            <mxPoint x="280" y="160" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <mxCell id="24" parent="1" style="endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.6;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="AER 中断" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="520" y="110" as="sourcePoint"/>
-            <mxPoint x="590" y="110" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="25" parent="1" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=1.6;dashed=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="触发 DPC" edge="1"><mxGeometry relative="1" as="geometry"><mxPoint x="400" y="170" as="sourcePoint"/><mxPoint x="400" y="215" as="targetPoint"/></mxGeometry></mxCell>
-        <mxCell id="26" parent="1" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=1.8;dashed=1;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="阻断 TLP" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="310" as="sourcePoint"/>
-            <mxPoint x="400" y="370" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="27" parent="1" style="endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=1.6;html=1;fontSize=9;labelBackgroundColor=#ffffff;" value="热插拔事件" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="520" y="260" as="sourcePoint"/>
-            <mxPoint x="590" y="260" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <mxCell id="30" parent="1" style="text;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="图例" vertex="1">
-          <mxGeometry height="18" width="50" x="30" y="468" as="geometry"/>
-        </mxCell>
-        <mxCell id="31" parent="1" style="endArrow=block;endFill=1;strokeColor=#2e8b57;strokeWidth=2;html=1;" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="80" y="477" as="sourcePoint"/>
-            <mxPoint x="110" y="477" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="32" value="可纠正错误（ERR_COR）" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="116" y="468" width="175" height="18" as="geometry"/></mxCell>
-        <mxCell id="33" parent="1" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="300" y="477" as="sourcePoint"/>
-            <mxPoint x="330" y="477" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="34" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="不可纠正非致命（ERR_NONFATAL）" vertex="1">
-          <mxGeometry height="18" width="215" x="336" y="468" as="geometry"/>
-        </mxCell>
-        <mxCell id="35" parent="1" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=2;html=1;" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="560" y="477" as="sourcePoint"/>
-            <mxPoint x="590" y="477" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="36" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="不可纠正致命（ERR_FATAL）" vertex="1">
-          <mxGeometry height="18" width="195" x="596" y="468" as="geometry"/>
-        </mxCell>
-        <mxCell id="37" parent="1" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=1.8;dashed=1;html=1;" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="80" y="507" as="sourcePoint"/>
-            <mxPoint x="110" y="507" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="38" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="DPC 触发与链路禁用" vertex="1">
-          <mxGeometry height="18" width="175" x="116" y="498" as="geometry"/>
-        </mxCell>
-        <mxCell id="39" parent="1" style="endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.6;html=1;" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="300" y="507" as="sourcePoint"/>
-            <mxPoint x="330" y="507" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="40" parent="1" style="text;fontSize=10;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" value="错误消息与中断上报" vertex="1">
-          <mxGeometry height="18" width="175" x="336" y="498" as="geometry"/>
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
+<mxfile host="app.diagrams.net"><diagram id="4vk76inm-vlwi" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="t" value="PCIe 可靠性：AER 错误上报与 DPC 隔离" style="text;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="160" y="8" width="480" height="26" as="geometry"/></mxCell>
+<mxCell id="dev" value="错误源设备（Endpoint）&lt;br&gt;如 RDMA 网卡、GPU&lt;br&gt;置位 AER 状态寄存器" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="90" width="150" height="92" as="geometry"/></mxCell>
+<mxCell id="port" value="Switch 或根端口（下行端口）" style="rounded=1;dashed=1;fillColor=none;strokeColor=#999999;fontSize=10;fontStyle=1;fontColor=#666666;verticalAlign=top;spacingTop=6;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="270" y="64" width="270" height="214" as="geometry"/></mxCell>
+<mxCell id="aer" value="AER 逻辑&lt;br&gt;UESta / UEMsk / UESvrt&lt;br&gt;CESta / CEMsk · Header Log&lt;br&gt;按严重度判定并上报" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="286" y="90" width="238" height="92" as="geometry"/></mxCell>
+<mxCell id="dpc" value="DPC 逻辑&lt;br&gt;Trigger / Status&lt;br&gt;禁用下游链路" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="286" y="204" width="238" height="62" as="geometry"/></mxCell>
+<mxCell id="isolated" value="下游链路 / 设备（被隔离）" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="305" y="322" width="200" height="40" as="geometry"/></mxCell>
+<mxCell id="log" value="AER 日志&lt;br&gt;dmesg / sysfs&lt;br&gt;rasdaemon" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="620" y="90" width="150" height="92" as="geometry"/></mxCell>
+<mxCell id="recover" value="驱动恢复 / 热插拔&lt;br&gt;FLR / 总线复位" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="620" y="204" width="150" height="62" as="geometry"/></mxCell>
+<mxCell id="e1" value="ERR_COR" style="endArrow=block;endFill=1;strokeColor=#2e8b57;strokeWidth=2;html=1;fontSize=9;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="190" y="108" as="sourcePoint"/><mxPoint x="286" y="108" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e2" value="ERR_NONFATAL" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;fontSize=9;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="190" y="136" as="sourcePoint"/><mxPoint x="286" y="136" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e3" value="ERR_FATAL" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=2;html=1;fontSize=9;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="190" y="164" as="sourcePoint"/><mxPoint x="286" y="164" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e_dpc" style="endArrow=block;endFill=1;dashed=1;strokeColor=#b85450;strokeWidth=2;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="405" y="182" as="sourcePoint"/><mxPoint x="405" y="204" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="dlab1" value="触发 DPC" style="text;fontSize=9;align=left;verticalAlign=middle;fontColor=#b85450;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="412" y="186" width="60" height="14" as="geometry"/></mxCell>
+<mxCell id="e_iso" style="endArrow=block;endFill=1;dashed=1;strokeColor=#b85450;strokeWidth=2;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="405" y="266" as="sourcePoint"/><mxPoint x="405" y="322" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="dlab2" value="阻断 TLP" style="text;fontSize=9;align=left;verticalAlign=middle;fontColor=#b85450;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="412" y="288" width="60" height="14" as="geometry"/></mxCell>
+<mxCell id="e_int" value="AER 中断" style="endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.6;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="524" y="136" as="sourcePoint"/><mxPoint x="620" y="136" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="e_hp" value="热插拔事件" style="endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=1.6;html=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" parent="1"><mxGeometry x="0" y="-8" relative="1" as="geometry"><mxPoint x="524" y="235" as="sourcePoint"/><mxPoint x="620" y="235" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lg0" value="图例" style="text;fontSize=10;fontStyle=1;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="392" width="32" height="16" as="geometry"/></mxCell>
+<mxCell id="lg1" style="endArrow=block;endFill=1;strokeColor=#2e8b57;strokeWidth=2;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="78" y="400" as="sourcePoint"/><mxPoint x="106" y="400" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lt1" value="可纠正错误（ERR_COR）" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="112" y="392" width="115" height="16" as="geometry"/></mxCell>
+<mxCell id="lg2" style="endArrow=block;endFill=1;strokeColor=#d79b00;strokeWidth=2;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="236" y="400" as="sourcePoint"/><mxPoint x="264" y="400" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lt2" value="不可纠正非致命（ERR_NONFATAL）" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="270" y="392" width="165" height="16" as="geometry"/></mxCell>
+<mxCell id="lg3" style="endArrow=block;endFill=1;strokeColor=#b85450;strokeWidth=2;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="444" y="400" as="sourcePoint"/><mxPoint x="472" y="400" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lt3" value="不可纠正致命（ERR_FATAL）" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="478" y="392" width="140" height="16" as="geometry"/></mxCell>
+<mxCell id="lg4" style="endArrow=block;endFill=1;dashed=1;strokeColor=#b85450;strokeWidth=2;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="78" y="428" as="sourcePoint"/><mxPoint x="106" y="428" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lt4" value="DPC 触发与链路禁用" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="112" y="420" width="140" height="16" as="geometry"/></mxCell>
+<mxCell id="lg5" style="endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.6;html=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="262" y="428" as="sourcePoint"/><mxPoint x="290" y="428" as="targetPoint"/></mxGeometry></mxCell>
+<mxCell id="lt5" value="错误消息与中断上报" style="text;fontSize=9;align=left;verticalAlign=middle;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="296" y="420" width="140" height="16" as="geometry"/></mxCell>
+<mxCell id="note" value="注：错误消息 TLP 由设备按严重度发出，沿上行经 Switch 逐级上报至根端口并触发中断；未屏蔽的不可纠正错误触发 DPC 禁用下游链路，与热插拔、驱动恢复协同处理。" style="text;fontSize=9;align=left;verticalAlign=top;fontColor=#555555;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="452" width="720" height="28" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>
