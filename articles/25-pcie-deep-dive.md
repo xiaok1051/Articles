@@ -83,7 +83,34 @@ PCIe 层次结构由三类角色组成。根复合体（Root Complex，RC）位�
 
 ### 观测命令（可选验证）
 
-以上结构与参数都可以在 Linux 环境中直接观察。`lspci -tv` 以树形展示 PCIe 拓扑，缩进层级反映 RC、桥与设备的连接关系，可据此判断某块网卡挂在哪个 RC、是否与其他设备共享 Switch。输出中以桥与 Switch 的下行端口作为分支节点，设备名逐级缩进，设备型号与 BDF 一并给出，可据此把一块网卡对应到它在树中的位置；若要由 BDF 反查网络接口名，可查看 `/sys/class/net/<ifname>/device` 指向的设备目录，或运行 `ethtool -i <ifname>` 读取其 bus-info。`lspci -vv -s <BDF>` 查看指定设备的详细能力，其中 LnkCap 与 LnkSta 各为一行：LnkCap 给出链路支持的最大速率与宽度（能力上限），LnkSta 给出当前协商得到的速率与宽度（实际运行值），两者不一致往往意味着链路降速或降宽。需要将 `<BDF>` 替换为设备的地址标识，例如 `0000:3b:00.0`。此外可直接读取 sysfs：`cat /sys/bus/pci/devices/<BDF>/current_link_speed` 输出当前速率（可能形如 `16.0 GT/s PCIe`），`cat /sys/bus/pci/devices/<BDF>/current_link_width` 输出当前宽度（如 16），适合脚本化采集，其中的 `<BDF>` 同样需要替换。需要注意，空闲时 ASPM 可能使 `current_link_speed` 合理地上报较低速率，相比之下宽度不匹配是更可靠的降级信号。
+以上结构与参数都可以在 Linux 环境中直接观察。下列命令中的 `<BDF>` 均需替换为设备的地址标识，例如 `0000:3b:00.0`。
+
+```bash
+lspci -tv
+```
+
+以树形展示 PCIe 拓扑，缩进层级反映 RC、桥与设备的连接关系，可据此判断某块网卡挂在哪个 RC、是否与其他设备共享 Switch。输出中以桥与 Switch 的下行端口作为分支节点，设备名逐级缩进，设备型号与 BDF 一并给出，可据此把一块网卡对应到它在树中的位置。
+
+```bash
+ethtool -i <ifname>
+```
+
+由网络接口名查 BDF 时，可读取其 bus-info 字段，或查看 `/sys/class/net/<ifname>/device` 指向的设备目录。
+
+```bash
+lspci -vv -s <BDF>
+```
+
+查看指定设备的详细能力，其中 LnkCap 与 LnkSta 各为一行：LnkCap 给出链路支持的最大速率与宽度（能力上限），LnkSta 给出当前协商得到的速率与宽度（实际运行值），两者不一致往往意味着链路降速或降宽。
+
+```bash
+cat /sys/bus/pci/devices/<BDF>/current_link_speed
+cat /sys/bus/pci/devices/<BDF>/current_link_width
+```
+
+前者输出当前速率（可能形如 `16.0 GT/s PCIe`），后者输出当前宽度（如 16），适合脚本化采集。
+
+需要注意，空闲时 ASPM 可能使 `current_link_speed` 合理地上报较低速率，相比之下宽度不匹配是更可靠的降级信号。
 
 下图把典型双路服务器的 PCIe 拓扑画在一起：两个处理器各带一个 RC，其中一侧的 RC 经根端口连接一个 PCIe Switch，Switch 下游挂一块 RDMA 网卡与一块 GPU，链路旁标注宽度与代际；另一侧 RC 直连一个 Endpoint，用以对照 NUMA 归属；Switch 附近注明上游与下游的收敛关系。图中以注释框说明 LnkCap 与 LnkSta 的含义，并以一条虚线连到代表性链路：前者是链路的静态能力，后者是上电训练后的实际状态。
 
@@ -145,9 +172,26 @@ Linux 的枚举流程可概括为“扫描—定尺—分配—使能”四步�
 
 配置空间的上述结构可在 Linux 中直接观察，下列命令中的 `<BDF>` 均需替换为实际设备的地址标识，例如 `0000:3b:00.0`。
 
-`lspci -vvv -s <BDF>` 输出该设备的详细配置，可按段阅读。开头的头部段列出 Region 0 等 BAR 及其地址与大小，据此可核对窗口是否已分配；Capabilities 段逐项打印能力链表，常见的有 Power Management、MSI-X、PCI Express、Advanced Error Reporting、Address Translation Services、Single Root I/O Virtualization 等，每项标明能力标识与偏移。在 PCI Express 能力内部，LnkCap 给出支持的最大速率与宽度，LnkSta 给出当前协商值。MSI-X 能力段给出中断向量数量以及表的 BAR 与偏移；AER 能力段给出可纠正与不可纠正错误的计数与状态，是排障的主要入口。
+```bash
+lspci -vvv -s <BDF>
+```
 
-`lspci -xxx -s <BDF>` 以十六进制转储该设备前 256 字节的传统配置空间，适合逐字节核对头部字段与能力指针；加上第四个 x（`lspci -xxxx`）则转储完整的 4 KB，可看到扩展能力。查看 BAR 地址的实际分配结果，可读取 `/proc/iomem`，其中为设备分配的内存窗口会以地址区间标注并附上 BDF，据此可确认某块网卡占用了哪一段物理地址，以及是否与其他设备重叠或存在未映射的空洞。这些输出依赖具体硬件，字段是否存在取决于设备能力。
+输出该设备的详细配置，可按段阅读。开头的头部段列出 Region 0 等 BAR 及其地址与大小，据此可核对窗口是否已分配；Capabilities 段逐项打印能力链表，常见的有 Power Management、MSI-X、PCI Express、Advanced Error Reporting、Address Translation Services、Single Root I/O Virtualization 等，每项标明能力标识与偏移。在 PCI Express 能力内部，LnkCap 给出支持的最大速率与宽度，LnkSta 给出当前协商值。MSI-X 能力段给出中断向量数量以及表的 BAR 与偏移；AER 能力段给出可纠正与不可纠正错误的计数与状态，是排障的主要入口。
+
+```bash
+lspci -xxx -s <BDF>
+lspci -xxxx -s <BDF>
+```
+
+前者以十六进制转储该设备前 256 字节的传统配置空间，适合逐字节核对头部字段与能力指针；后者转储完整的 4 KB，可看到扩展能力。
+
+```bash
+cat /proc/iomem
+```
+
+查看 BAR 地址的实际分配结果：其中为设备分配的内存窗口会以地址区间标注并附上 BDF，据此可确认某块网卡占用了哪一段物理地址，以及是否与其他设备重叠或存在未映射的空洞。
+
+这些输出依赖具体硬件，字段是否存在取决于设备能力。
 
 下图左侧给出 4 KB 配置空间的分区：0x00 起的头部、0x40 起的传统能力区与 0x100 起的扩展能力区；右侧以两条链表分别展示传统能力与扩展能力的遍历关系，并标注各项能力的作用。
 
@@ -217,11 +261,23 @@ MSI-X 的关键优势是向量彼此独立：每个向量可单独屏蔽、单�
 
 上述接口在 Linux 中均可观察，下列命令中的 `<BDF>` 需替换为实际设备的地址标识，例如 `0000:3b:00.0`。
 
-`cat /proc/interrupts` 按处理器逐列列出各类中断，MSI-X 向量通常以「设备名-队列号」或类似形式标注，行末为该向量的计数。据此可以确认某块网卡实际启用了哪些向量、各向量落在哪个处理器，以及每个向量的累计触发次数，用于核对中断亲和性与负载分布。
+```bash
+cat /proc/interrupts
+```
 
-`lspci -vvv -s <BDF>` 的 MSI-X 能力段给出向量数量、中断表与 PBA 所在的 BAR 及偏移，可与驱动映射的结果对照；头部段与 PCI Express 能力段还可见总线主控等命令位的状态。
+按处理器逐列列出各类中断，MSI-X 向量通常以「设备名-队列号」或类似形式标注，行末为该向量的计数。据此可以确认某块网卡实际启用了哪些向量、各向量落在哪个处理器，以及每个向量的累计触发次数，用于核对中断亲和性与负载分布。
 
-`cat /proc/iomem` 列出物理地址空间的分配，设备 BAR 映射的区间会以地址范围标注并附上 BDF，据此可确认某块网卡的寄存器窗口占用了哪一段物理地址，与 `lspci` 中显示的 Region 地址相互印证。
+```bash
+lspci -vvv -s <BDF>
+```
+
+其 MSI-X 能力段给出向量数量、中断表与 PBA 所在的 BAR 及偏移，可与驱动映射的结果对照；头部段与 PCI Express 能力段还可见总线主控等命令位的状态。
+
+```bash
+cat /proc/iomem
+```
+
+列出物理地址空间的分配，设备 BAR 映射的区间会以地址范围标注并附上 BDF，据此可确认某块网卡的寄存器窗口占用了哪一段物理地址，与 `lspci` 中显示的 Region 地址相互印证。
 
 小结：软件接口把静态的配置描述转化为运行期的数据通路——BAR 被映射为 MMIO 以访问寄存器，doorbell 以一次 posted 写通知设备取任务，MSI-X 以内存写投递完成通知，DMA 映射让设备直接读写主机内存，总线主控则赋予设备发起事务的资格。四者按「写 WQE、写 doorbell、设备取 WQE、设备写 CQ、设备发中断」的顺序串成一次完整提交。至于这些动作究竟如何被封装为总线上真正传输的数据包，posted 写与 non-posted 事务在链路上有何差别，仍需进入事务层才能回答——这正是下一部分的起点。
 
@@ -439,26 +495,36 @@ GPU 直接内存访问（GPUDirect RDMA）是这套机制的典型应用：网�
 
 上述机制在 Linux 中大多可观察，但取决于硬件与内核配置，以下均为可选验证。
 
-`ls /sys/kernel/iommu_groups/` 列出 IOMMU 分组，每个子目录对应一个隔离组，组内设备共享同一套翻译域。该目录仅在启用 IOMMU 时存在，其有无与分组数量可反映隔离是否生效及分组粒度。示例输出如下：
+```bash
+ls /sys/kernel/iommu_groups/
+```
+
+列出 IOMMU 分组，每个子目录对应一个隔离组，组内设备共享同一套翻译域。该目录仅在启用 IOMMU 时存在，其有无与分组数量可反映隔离是否生效及分组粒度。示例输出如下：
 
 ```text
-$ ls /sys/kernel/iommu_groups/
 0  1  2  ...  12
 $ ls /sys/kernel/iommu_groups/12/devices/
 0000:3b:00.0
 ```
 
-`nvidia-smi topo -m` 以矩阵形式给出各 GPU 与网卡之间的拓扑距离，单元格标注为 PIX、PHB 或 SYS。它需要 NVIDIA 驱动与 GPU 存在，据此可判断某一对设备是否具备直接 P2P 的可能。示例输出如下：
+```bash
+nvidia-smi topo -m
+```
+
+以矩阵形式给出各 GPU 与网卡之间的拓扑距离，单元格标注为 PIX、PHB 或 SYS。它需要 NVIDIA 驱动与 GPU 存在，据此可判断某一对设备是否具备直接 P2P 的可能。示例输出如下：
 
 ```text
-$ nvidia-smi topo -m
         GPU0    GPU1    NIC0    CPU Affinity
 GPU0     X      PHB     PIX     0-63
 GPU1    PHB      X      PHB     0-63
 NIC0    PIX     PHB      X
 ```
 
-`lspci -vvv -s <BDF>` 在设备支持时列出 Address Translation Services 与 Access Control Services 能力块，据此可确认设备是否声明 ATS、端口是否具备 ACS 控制位。部分系统默认隐藏 ACS 能力，需结合内核或固件设置判断，故其输出随平台而异。示例输出如下：
+```bash
+lspci -vvv -s <BDF>
+```
+
+在设备支持时列出 Address Translation Services 与 Access Control Services 能力块，据此可确认设备是否声明 ATS、端口是否具备 ACS 控制位。部分系统默认隐藏 ACS 能力，需结合内核或固件设置判断，故其输出随平台而异。示例输出如下：
 
 ```text
 $ lspci -vvv -s 0000:3b:00.0 | grep -A 1 "Address Translation"
@@ -549,9 +615,36 @@ Gen4 x16 与 Gen5 x8 的速率与宽度之积同为 256 GT/s，因此带宽相�
 
 上述因素大多可在 Linux 中观察，命令能否使用取决于硬件、驱动与内核配置，以下均为可选验证。
 
-`lspci -vv -s <BDF>` 列出指定设备的详细能力，其中 LnkSta 一行给出当前协商的速率与宽度，LnkCap 一行给出能力上限，设备控制寄存器中的 MPS 与 MRRS 字段也在该输出中。`/sys/bus/pci/devices/<BDF>/current_link_speed` 与 `current_link_width` 分别输出当前速率与宽度，便于脚本化采集。
+```bash
+lspci -vv -s <BDF>
+```
 
-`ib_write_bw` 是 perftest 工具集提供的带宽测试工具（基于 rdma-core/verbs 接口），需要 RDMA 设备与相应驱动；它输出平均带宽（BW average）与消息速率（msg rate）等字段，用于测量应用侧的端到端带宽，结果随硬件、驱动与两端配置而变。`perf stat` 统计处理器周期、指令数与缓存未命中，用于判断瓶颈是否落在 CPU 或内存一侧；`ethtool -S` 读取网卡计数器，其计数器名称由驱动定义，不同驱动差异较大，须对照驱动解读。
+列出指定设备的详细能力，其中 LnkSta 一行给出当前协商的速率与宽度，LnkCap 一行给出能力上限，设备控制寄存器中的 MPS 与 MRRS 字段也在该输出中。
+
+```bash
+cat /sys/bus/pci/devices/<BDF>/current_link_speed
+cat /sys/bus/pci/devices/<BDF>/current_link_width
+```
+
+分别输出当前速率与宽度，便于脚本化采集。
+
+```bash
+ib_write_bw
+```
+
+它是 perftest 工具集提供的带宽测试工具（基于 rdma-core/verbs 接口），需要 RDMA 设备与相应驱动；它输出平均带宽（BW average）与消息速率（msg rate）等字段，用于测量应用侧的端到端带宽，结果随硬件、驱动与两端配置而变。
+
+```bash
+perf stat
+```
+
+统计处理器周期、指令数与缓存未命中，用于判断瓶颈是否落在 CPU 或内存一侧。
+
+```bash
+ethtool -S
+```
+
+读取网卡计数器，其计数器名称由驱动定义，不同驱动差异较大，须对照驱动解读。
 
 建议按由外到内的顺序排查：先确认链路，核对 LnkSta 是否达到 LnkCap、宽度是否符合预期；再测应用层带宽，用 `ib_write_bw` 一类工具得到端到端结果，与按前两节公式折算的理论上限对照，判断差距是否落在协议开销的合理范围；最后才深入 CPU、内存与 IOMMU，用 `perf stat` 等工具定位翻译或访存带来的额外开销。顺序不当，容易在应用层反复调整参数，却忽略了一条早已降宽的链路。
 
@@ -628,11 +721,37 @@ DPC 与热插拔、驱动恢复协同工作。链路被隔离后，端口可产�
 
 ### 观测命令（可选验证）
 
-AER 事件首先出现在内核日志中。`dmesg` 里由 aer 驱动输出的行通常标注 severity（`Correctable`、`Uncorrectable (Non-Fatal)` 或 `Uncorrectable (Fatal)`）、type（如 Physical Layer、Transaction Layer）、设备 BDF 与 error status/mask 字段，后者以十六进制给出状态与掩码寄存器的取值，不可纠正错误还附带 TLP 头部；这些字段分别对应前述状态寄存器与头部日志。
+AER 事件首先出现在内核日志中。
 
-按设备聚合的计数可从 sysfs 直接读取：`/sys/bus/pci/devices/<BDF>/aer_dev_correctable`、`aer_dev_fatal`、`aer_dev_nonfatal` 三个文件分别列出可纠正、致命与非致命错误各子项的累计计数（如 BadTLP、BadDLLP、Timeout），为 AER 驱动按错误类型累计的计数。这些文件仅在 AER 驱动绑定该设备时存在。
+```bash
+dmesg
+```
 
-`rasdaemon` 是用户态的 RAS 事件收集守护进程，经内核跟踪点采集 AER 等事件，存入数据库并可按时间汇总报告，适合观察错误的频率与分布。`lspci -vvv -s <BDF>` 给出配置空间的即时快照：设备状态寄存器（Device Status，DevSta）一栏列出 Correctable Error Detected、Non-Fatal Error Detected、Fatal Error Detected、Unsupported Request Detected 等标志位，AER 能力块展开 UESta、UEMsk、UESvrt、CESta、CEMsk 与 HeaderLog。前者反映设备级错误标志，后者反映 AER 寄存器逐位状态，二者应相互印证。以上命令能否使用取决于硬件、驱动与内核配置，均为可选验证。
+其中由 aer 驱动输出的行通常标注 severity（`Correctable`、`Uncorrectable (Non-Fatal)` 或 `Uncorrectable (Fatal)`）、type（如 Physical Layer、Transaction Layer）、设备 BDF 与 error status/mask 字段，后者以十六进制给出状态与掩码寄存器的取值，不可纠正错误还附带 TLP 头部；这些字段分别对应前述状态寄存器与头部日志。
+
+按设备聚合的计数可从 sysfs 直接读取：
+
+```bash
+cat /sys/bus/pci/devices/<BDF>/aer_dev_correctable
+cat /sys/bus/pci/devices/<BDF>/aer_dev_fatal
+cat /sys/bus/pci/devices/<BDF>/aer_dev_nonfatal
+```
+
+分别列出可纠正、致命与非致命错误各子项的累计计数（如 BadTLP、BadDLLP、Timeout），为 AER 驱动按错误类型累计的计数。这些文件仅在 AER 驱动绑定该设备时存在。
+
+```bash
+rasdaemon
+```
+
+它是用户态的 RAS 事件收集守护进程，经内核跟踪点采集 AER 等事件，存入数据库并可按时间汇总报告，适合观察错误的频率与分布。
+
+```bash
+lspci -vvv -s <BDF>
+```
+
+给出配置空间的即时快照：设备状态寄存器（Device Status，DevSta）一栏列出 Correctable Error Detected、Non-Fatal Error Detected、Fatal Error Detected、Unsupported Request Detected 等标志位，AER 能力块展开 UESta、UEMsk、UESvrt、CESta、CEMsk 与 HeaderLog。前者反映设备级错误标志，后者反映 AER 寄存器逐位状态，二者应相互印证。
+
+以上命令能否使用取决于硬件、驱动与内核配置，均为可选验证。
 
 下图把 AER 与 DPC 的上报与隔离路径画在一起：左侧为产生错误的设备，中部为 Switch 或根端口的 AER 与 DPC 逻辑，右侧为系统日志与驱动恢复；箭头区分错误消息上报与 DPC 对下游链路的隔离，并以三种颜色标出可纠正、不可纠正非致命与不可纠正致命三条分支。
 
