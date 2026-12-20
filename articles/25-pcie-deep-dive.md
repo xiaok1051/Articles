@@ -10,26 +10,26 @@ PCIe 是一个横跨协议规范、硬件实现与操作系统接口的庞大主
 
 ### 术语表
 
-| 术语 | 中文 | 一句话解释 |
-| --- | --- | --- |
-| RC | Root Complex，根复合体 | 位于 CPU 与内存子系统一侧、将它们连接到 PCIe 层次结构的根节点，也是配置访问的发起方。 |
-| PCIe Switch | PCIe Switch，PCIe 交换机 | 在一条上游链路与多条下游链路之间转发 TLP 的部件。 |
-| Endpoint | Endpoint，端点 | 链路上承载具体功能的终端设备，如网卡、GPU、NVMe 盘。 |
-| BDF | Bus/Device/Function，总线号/设备号/功能号 | PCIe 设备的地址标识，由总线号、设备号与功能号三段组成。 |
-| BAR | Base Address Register，基址寄存器 | 配置空间中声明设备寄存器或内存窗口地址与大小的寄存器。 |
-| MMIO | Memory-Mapped I/O，内存映射 I/O | 把设备寄存器映射到地址空间，处理器以访问内存的方式读写。 |
-| TLP | Transaction Layer Packet，事务层数据包 | 事务层承载一次读写或配置操作的数据包，是总线上可见的事务单位。 |
-| DLLP | Data Link Layer Packet，数据链路层数据包 | 链路两端用于确认、流控与链路管理的小型数据包，不承载上层事务。 |
-| MSI-X | Message Signaled Interrupts Extended，扩展消息信号中断 | 设备以写内存事务投递中断向量的一种中断机制，支持多向量。 |
-| DMA | Direct Memory Access，直接内存访问 | 设备无需 CPU 逐字节搬运即可直接读写主机内存。 |
-| IOVA | I/O Virtual Address，I/O 虚拟地址 | 设备视图中的地址，由 IOMMU 翻译为物理地址（无 IOMMU 时通常等于物理地址）。 |
-| IOMMU | Input/Output Memory Management Unit，I/O 内存管理单元 | 为设备 DMA 提供地址翻译与访问隔离的硬件单元。 |
-| ATS | Address Translation Services，地址翻译服务 | 允许设备缓存地址翻译结果（ATC），减少每次 DMA 都要经 IOMMU 翻译的开销。 |
-| PASID | Process Address Space ID，进程地址空间标识 | 在设备请求中标识所属地址空间的编号，使一个设备可服务多个进程。 |
-| ACS | Access Control Services，访问控制服务 | 在 Switch 与根节点处判定点对点事务是否允许通过的机制。 |
-| AER | Advanced Error Reporting，高级错误报告 | 对 PCIe 错误进行分级、记录与上报的能力。 |
-| DPC | Downstream Port Containment，下游端口隔离 | 检测到未屏蔽的不可纠正错误后隔离下游端口、阻止错误扩散的机制。 |
-| FLR | Function Level Reset，功能级复位 | 以功能为单位复位设备、而不复位整条链路或整个插槽的机制。 |
+| 术语          | 中文                                             | 一句话解释                                            |
+| ----------- | ---------------------------------------------- | ------------------------------------------------ |
+| RC          | Root Complex，根复合体                              | 位于 CPU 与内存子系统一侧、将它们连接到 PCIe 层次结构的根节点，也是配置访问的发起方。 |
+| PCIe Switch | PCIe Switch，PCIe 交换机                           | 在一条上游链路与多条下游链路之间转发 TLP 的部件。                      |
+| Endpoint    | Endpoint，端点                                    | 链路上承载具体功能的终端设备，如网卡、GPU、NVMe 盘。                   |
+| BDF         | Bus/Device/Function，总线号/设备号/功能号                | PCIe 设备的地址标识，由总线号、设备号与功能号三段组成。                   |
+| BAR         | Base Address Register，基址寄存器                    | 配置空间中声明设备寄存器或内存窗口地址与大小的寄存器。                      |
+| MMIO        | Memory-Mapped I/O，内存映射 I/O                     | 把设备寄存器映射到地址空间，处理器以访问内存的方式读写。                     |
+| TLP         | Transaction Layer Packet，事务层数据包                | 事务层承载一次读写或配置操作的数据包，是总线上可见的事务单位。                  |
+| DLLP        | Data Link Layer Packet，数据链路层数据包                | 链路两端用于确认、流控与链路管理的小型数据包，不承载上层事务。                  |
+| MSI-X       | Message Signaled Interrupts Extended，扩展消息信号中断  | 设备以写内存事务投递中断向量的一种中断机制，支持多向量。                     |
+| DMA         | Direct Memory Access，直接内存访问                    | 设备无需 CPU 逐字节搬运即可直接读写主机内存。                        |
+| IOVA        | I/O Virtual Address，I/O 虚拟地址                   | 设备视图中的地址，由 IOMMU 翻译为物理地址（无 IOMMU 时通常等于物理地址）。     |
+| IOMMU       | Input/Output Memory Management Unit，I/O 内存管理单元 | 为设备 DMA 提供地址翻译与访问隔离的硬件单元。                        |
+| ATS         | Address Translation Services，地址翻译服务            | 允许设备缓存地址翻译结果（ATC），减少每次 DMA 都要经 IOMMU 翻译的开销。      |
+| PASID       | Process Address Space ID，进程地址空间标识              | 在设备请求中标识所属地址空间的编号，使一个设备可服务多个进程。                  |
+| ACS         | Access Control Services，访问控制服务                 | 在 Switch 与根节点处判定点对点事务是否允许通过的机制。                  |
+| AER         | Advanced Error Reporting，高级错误报告                | 对 PCIe 错误进行分级、记录与上报的能力。                          |
+| DPC         | Downstream Port Containment，下游端口隔离             | 检测到未屏蔽的不可纠正错误后隔离下游端口、阻止错误扩散的机制。                  |
+| FLR         | Function Level Reset，功能级复位                     | 以功能为单位复位设备、而不复位整条链路或整个插槽的机制。                     |
 
 **Part I 入门：系统里的 PCIe**
 
@@ -75,7 +75,7 @@ PCIe 层次结构由三类角色组成。根复合体（Root Complex，RC）位�
 
 作为选型参照，一块 400G 的 RDMA 网卡单端口线速约为 50 GB/s，仅链路层面的理论上限就需 Gen5 x16 才能容纳，Gen4 x16 的 31.5 GB/s 不足以支撑，这一换算在选型时常被用来判断插槽是否够宽。
 
-若要得到双向合计带宽，可将单向结果乘以 2，但双向并发时两端共享链路，一个方向可用的份额会随另一方向的负载而下降。此外，链路训练时可能因信号质量、插槽布线或设备能力而降速或降宽，LnkSta 与 LnkCap 不一致即属此类情形，核算时应以实际协商值为准。
+若要得到双向合计带宽，可将单向结果乘以 2，但双向并发时两端共享链路，一个方向可用的份额会随另一方向的负载而下降。此外，链路训练时可能因信号质量、插槽布线或设备能力而降速或降宽，链路状态（Link Status，LnkSta）与链路能力（Link Capabilities，LnkCap）不一致即属此类情形，核算时应以实际协商值为准。
 
 ### 拓扑对 RDMA 的影响
 
@@ -83,7 +83,7 @@ PCIe 层次结构由三类角色组成。根复合体（Root Complex，RC）位�
 
 ### 观测命令（可选验证）
 
-以上结构与参数都可以在 Linux 环境中直接观察。`lspci -tv` 以树形展示 PCIe 拓扑，缩进层级反映 RC、桥与设备的连接关系，可据此判断某块网卡挂在哪个 RC、是否与其他设备共享 Switch。输出中以桥与 Switch 的下行端口作为分支节点，设备名逐级缩进，设备型号与 BDF 一并给出，可据此把一块网卡对应到它在树中的位置；若要由 BDF 反查网络接口名，可查看 `/sys/class/net/<ifname>/device` 指向的设备目录，或运行 `ethtool -i <ifname>` 读取其 bus-info。`lspci -vv -s <BDF>` 查看指定设备的详细能力，其中 LnkCap 与 LnkSta 各为一行，行内含 Speed 与 Width 两项：LnkCap 给出链路支持的最大速率与宽度（能力上限），LnkSta 给出当前协商得到的速率与宽度（实际运行值），两者不一致往往意味着链路降速或降宽。需要将 `<BDF>` 替换为设备的地址标识，例如 `0000:3b:00.0`。此外可直接读取 sysfs：`cat /sys/bus/pci/devices/<BDF>/current_link_speed` 输出当前速率（可能形如 `16.0 GT/s PCIe`），`cat /sys/bus/pci/devices/<BDF>/current_link_width` 输出当前宽度（如 16），适合脚本化采集，其中的 `<BDF>` 同样需要替换。需要注意，空闲时 ASPM 可能使 `current_link_speed` 合理地上报较低速率，相比之下宽度不匹配是更可靠的降级信号。
+以上结构与参数都可以在 Linux 环境中直接观察。`lspci -tv` 以树形展示 PCIe 拓扑，缩进层级反映 RC、桥与设备的连接关系，可据此判断某块网卡挂在哪个 RC、是否与其他设备共享 Switch。输出中以桥与 Switch 的下行端口作为分支节点，设备名逐级缩进，设备型号与 BDF 一并给出，可据此把一块网卡对应到它在树中的位置；若要由 BDF 反查网络接口名，可查看 `/sys/class/net/<ifname>/device` 指向的设备目录，或运行 `ethtool -i <ifname>` 读取其 bus-info。`lspci -vv -s <BDF>` 查看指定设备的详细能力，其中 LnkCap 与 LnkSta 各为一行：LnkCap 给出链路支持的最大速率与宽度（能力上限），LnkSta 给出当前协商得到的速率与宽度（实际运行值），两者不一致往往意味着链路降速或降宽。需要将 `<BDF>` 替换为设备的地址标识，例如 `0000:3b:00.0`。此外可直接读取 sysfs：`cat /sys/bus/pci/devices/<BDF>/current_link_speed` 输出当前速率（可能形如 `16.0 GT/s PCIe`），`cat /sys/bus/pci/devices/<BDF>/current_link_width` 输出当前宽度（如 16），适合脚本化采集，其中的 `<BDF>` 同样需要替换。需要注意，空闲时 ASPM 可能使 `current_link_speed` 合理地上报较低速率，相比之下宽度不匹配是更可靠的降级信号。
 
 下图把典型双路服务器的 PCIe 拓扑画在一起：两个处理器各带一个 RC，其中一侧的 RC 经根端口连接一个 PCIe Switch，Switch 下游挂一块 RDMA 网卡与一块 GPU，链路旁标注宽度与代际；另一侧 RC 直连一个 Endpoint，用以对照 NUMA 归属；Switch 附近注明上游与下游的收敛关系。图中以注释框说明 LnkCap 与 LnkSta 的含义，并以一条虚线连到代表性链路：前者是链路的静态能力，后者是上电训练后的实际状态。
 
@@ -145,7 +145,7 @@ Linux 的枚举流程可概括为“扫描—定尺—分配—使能”四步�
 
 配置空间的上述结构可在 Linux 中直接观察，下列命令中的 `<BDF>` 均需替换为实际设备的地址标识，例如 `0000:3b:00.0`。
 
-`lspci -vvv -s <BDF>` 输出该设备的详细配置，可按段阅读。开头的头部段列出 Region 0 等 BAR 及其地址与大小，据此可核对窗口是否已分配；Capabilities 段逐项打印能力链表，常见的有 Power Management、MSI-X、PCI Express、Advanced Error Reporting、Address Translation Services、Single Root I/O Virtualization 等，每项标明能力标识与偏移。在 PCI Express 能力内部，LnkCap 给出支持的最大速率与宽度，LnkSta 给出当前协商值，二者不一致通常意味着降速或降宽。MSI-X 能力段给出中断向量数量以及表的 BAR 与偏移；AER 能力段给出可纠正与不可纠正错误的计数与状态，是排障的主要入口。
+`lspci -vvv -s <BDF>` 输出该设备的详细配置，可按段阅读。开头的头部段列出 Region 0 等 BAR 及其地址与大小，据此可核对窗口是否已分配；Capabilities 段逐项打印能力链表，常见的有 Power Management、MSI-X、PCI Express、Advanced Error Reporting、Address Translation Services、Single Root I/O Virtualization 等，每项标明能力标识与偏移。在 PCI Express 能力内部，LnkCap 给出支持的最大速率与宽度，LnkSta 给出当前协商值。MSI-X 能力段给出中断向量数量以及表的 BAR 与偏移；AER 能力段给出可纠正与不可纠正错误的计数与状态，是排障的主要入口。
 
 `lspci -xxx -s <BDF>` 以十六进制转储该设备前 256 字节的传统配置空间，适合逐字节核对头部字段与能力指针；加上第四个 x（`lspci -xxxx`）则转储完整的 4 KB，可看到扩展能力。查看 BAR 地址的实际分配结果，可读取 `/proc/iomem`，其中为设备分配的内存窗口会以地址区间标注并附上 BDF，据此可确认某块网卡占用了哪一段物理地址，以及是否与其他设备重叠或存在未映射的空洞。这些输出依赖具体硬件，字段是否存在取决于设备能力。
 
