@@ -1,0 +1,78 @@
+<mxfile host="localhost">
+  <diagram id="i1jxckkn-vdof" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;whiteSpace=wrap;" value="DPU 形态：SF 作为更轻的切分单元，vSwitch 整体搬到 DPU" vertex="1">
+          <mxGeometry height="30" width="720" x="40" y="8" as="geometry" />
+        </mxCell>
+        <mxCell id="3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;fontStyle=1;" value="DPU（Arm 核）" vertex="1">
+          <mxGeometry height="300" width="350" x="40" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="OVS / tc：规则与转发策略完整下沉" vertex="1">
+          <mxGeometry height="45" width="300" x="65" y="95" as="geometry" />
+        </mxCell>
+        <mxCell id="5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="devlink port add flavour pcisf" vertex="1">
+          <mxGeometry height="45" width="300" x="65" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="SF：aux 设备 + 独立 mlx5_core（轻量初始化）" vertex="1">
+          <mxGeometry height="55" width="300" x="65" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="DPU 上的 vSwitch（eSwitch 由 DPU 管控）" vertex="1">
+          <mxGeometry height="45" width="300" x="65" y="285" as="geometry" />
+        </mxCell>
+        <mxCell id="8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;fontStyle=1;" value="Host 计算侧" vertex="1">
+          <mxGeometry height="300" width="330" x="430" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="应用 / 容器（使用 RDMA 与网络）" vertex="1">
+          <mxGeometry height="45" width="280" x="455" y="95" as="geometry" />
+        </mxCell>
+        <mxCell id="10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="PCI 端口视图：host 侧以 PCI 功能接入（对应 SF）" vertex="1">
+          <mxGeometry height="55" width="280" x="455" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="无 vSwitch：只做计算，不承担转发编排" vertex="1">
+          <mxGeometry height="45" width="280" x="455" y="225" as="geometry" />
+        </mxCell>
+        <mxCell id="12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;fontStyle=1;" value="网卡硬件" vertex="1">
+          <mxGeometry height="160" width="720" x="40" y="385" as="geometry" />
+        </mxCell>
+        <mxCell id="13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="SF0（BAR 切片）" vertex="1">
+          <mxGeometry height="70" width="180" x="90" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="eSwitch" vertex="1">
+          <mxGeometry height="50" width="140" x="330" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="SF1（BAR 切片）" vertex="1">
+          <mxGeometry height="70" width="180" x="550" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="16" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="uplink" vertex="1">
+          <mxGeometry height="26" width="140" x="330" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="17" edge="1" parent="1" source="4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;" target="5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="18" edge="1" parent="1" source="5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;" target="6" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="19" edge="1" parent="1" source="7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#d79b00;" target="14" value="创建并管控">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="21" edge="1" parent="1" source="10" style="rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#82b366;labelBackgroundColor=default;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.81818;exitDx=0;exitDy=0;entryX=1;entryY=0.14286;entryDx=0;entryDy=0;" target="15" value="PCIe 呈现">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="750" y="200" />
+              <mxPoint x="750" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="22" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#666666;whiteSpace=wrap;" value="SF 不依赖 SR-IOV Capability，由 devlink 创建，BAR 由父设备表分配" vertex="1">
+          <mxGeometry height="20" width="680" x="60" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="e910" edge="1" parent="1" source="9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;" target="10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

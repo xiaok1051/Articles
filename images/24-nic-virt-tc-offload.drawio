@@ -1,0 +1,91 @@
+<mxfile host="localhost">
+  <diagram id="wmoz5mmf-cjia" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;whiteSpace=wrap;html=1;" value="TC flower 规则卸载：软件编译策略，硬件逐包执行" vertex="1">
+          <mxGeometry height="32" width="720" x="40" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="a" parent="1" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;whiteSpace=wrap;html=1;" value="tc filter add … flower … action" vertex="1">
+          <mxGeometry height="48" width="300" x="40" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="b" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="cls_flower → ndo_setup_tc&#xa;（rep 的 TC_SETUP_BLOCK）" vertex="1">
+          <mxGeometry height="54" width="300" x="40" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="mlx5e_rep_setup_tc&#xa;→ mlx5e_configure_flower" vertex="1">
+          <mxGeometry height="54" width="300" x="40" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="d" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="解析：匹配键 / 动作 / 目的&#xa;mlx5e_tc_add_fdb_flow" vertex="1">
+          <mxGeometry height="54" width="300" x="40" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="e" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="mlx5_eswitch_add_offloaded_rule&#xa;→ mlx5_add_flow_rules" vertex="1">
+          <mxGeometry height="54" width="300" x="40" y="380" as="geometry" />
+        </mxCell>
+        <mxCell id="f" parent="1" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;whiteSpace=wrap;html=1;" value="SET_FLOW_TABLE_ENTRY（固件命令）" vertex="1">
+          <mxGeometry height="46" width="300" x="40" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="nic" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;html=1;" value="网卡 eSwitch 内的 FDB 表链" vertex="1">
+          <mxGeometry height="440" width="340" x="420" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" parent="nic" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;whiteSpace=wrap;html=1;" value="FDB_TC_OFFLOAD&#xa;tc 规则表" vertex="1">
+          <mxGeometry height="58" width="300" x="20" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" parent="nic" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;whiteSpace=wrap;html=1;" value="FDB_TC_MISS&#xa;未命中处理" vertex="1">
+          <mxGeometry height="58" width="300" x="20" y="146" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" parent="nic" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;whiteSpace=wrap;html=1;" value="FDB_SLOW_PATH（slow_fdb）&#xa;miss 组 → manager_vport" vertex="1">
+          <mxGeometry height="64" width="300" x="20" y="248" as="geometry" />
+        </mxCell>
+        <mxCell id="fast" parent="nic" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="命中快路径：硬件直接转发，不经过主机软件" vertex="1">
+          <mxGeometry height="44" width="300" x="20" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2" parent="1" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;whiteSpace=wrap;html=1;" value="主机软件：OVS datapath / 协议栈&#xa;首包查表与决策" vertex="1">
+          <mxGeometry height="58" width="340" x="420" y="530" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="a" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="b" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="c" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="d">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="d" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="e">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="e" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="f">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="f" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="f1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="f1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="f2" value="未命中">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="f2" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="f3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="f3" style="html=1;labelBackgroundColor=default;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.71875;exitDx=0;exitDy=0;entryX=0.97059;entryY=0;entryDx=0;entryDy=0;" target="sw2" value="上交主机">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="750" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="sw2" style="dashed=1;html=1;labelBackgroundColor=default;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.17241;exitDx=0;exitDy=0;entryX=1;entryY=0.74074;entryDx=0;entryDy=0;" target="c" value="决策后 reoffload">
+          <mxGeometry relative="1" x="-0.622" as="geometry">
+            <Array as="points">
+              <mxPoint x="370" y="540" />
+              <mxPoint x="370" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fn" parent="1" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="tc 规则被翻译为 FTE 写入固件流表；未命中报文经 slow_fdb 回到主机，规则就绪后同流转入快路径" vertex="1">
+          <mxGeometry height="24" width="720" x="40" y="596" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

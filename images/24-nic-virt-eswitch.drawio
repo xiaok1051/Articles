@@ -1,0 +1,101 @@
+<mxfile host="localhost">
+  <diagram id="ujd7p9ej-fa3h" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;whiteSpace=wrap;html=1;" value="eSwitch、vport 与 representor：策略入口与转发主体的对应" vertex="1">
+          <mxGeometry height="32" width="720" x="40" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="ovs" parent="1" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;whiteSpace=wrap;html=1;" value="主机软件：OVS datapath / tc flower / PF 协议栈" vertex="1">
+          <mxGeometry height="46" width="720" x="40" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="rh" parent="1" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="representor：每个 vport 在主机侧的 netdev 句柄" vertex="1">
+          <mxGeometry height="24" width="720" x="40" y="116" as="geometry" />
+        </mxCell>
+        <mxCell id="r0" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="uplink rep&#xa;（PF 网口）" vertex="1">
+          <mxGeometry height="48" width="165" x="40" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="VF0 rep" vertex="1">
+          <mxGeometry height="48" width="165" x="225" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="VF1 rep" vertex="1">
+          <mxGeometry height="48" width="165" x="410" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="SF rep" vertex="1">
+          <mxGeometry height="48" width="165" x="595" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="nic" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;html=1;" value="网卡 / DPU（eSwitch 域）" vertex="1">
+          <mxGeometry height="280" width="736" x="40" y="228" as="geometry" />
+        </mxCell>
+        <mxCell id="v0" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="vport: uplink" vertex="1">
+          <mxGeometry height="46" width="150" x="25" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="v1" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="vport: VF0" vertex="1">
+          <mxGeometry height="46" width="150" x="210" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="v2" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="vport: VF1" vertex="1">
+          <mxGeometry height="46" width="150" x="395" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="v3" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="vport: SF" vertex="1">
+          <mxGeometry height="46" width="150" x="580" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" parent="nic" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;whiteSpace=wrap;html=1;" value="FDB_TC_OFFLOAD&#xa;tc 规则表" vertex="1">
+          <mxGeometry height="56" width="200" x="25" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" parent="nic" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;whiteSpace=wrap;html=1;" value="FDB_TC_MISS&#xa;未命中处理" vertex="1">
+          <mxGeometry height="56" width="200" x="270" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" parent="nic" style="rounded=1;fillColor=#e1d5e7;strokeColor=#9673a6;whiteSpace=wrap;html=1;" value="FDB_SLOW_PATH&#xa;slow_fdb" vertex="1">
+          <mxGeometry height="56" width="200" x="515" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="miss" parent="nic" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="miss 组 → manager_vport → 主机软件" vertex="1">
+          <mxGeometry height="24" width="320" x="395" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" edge="1" parent="1" source="ovs" style="html=1;labelBackgroundColor=default;edgeStyle=orthogonalEdgeStyle;exitX=0.30556;exitY=1;exitDx=0;exitDy=0;entryX=0.21212;entryY=0;entryDx=0;entryDy=0;" target="r1" value="tc / OVS 规则">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-36" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="ovs" style="edgeStyle=orthogonalEdgeStyle;entryX=0.5;entryY=0;html=1;exitX=0.11458;exitY=1;exitDx=0;exitDy=0;" target="r0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="ovs" style="html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.69444;exitY=1;exitDx=0;exitDy=0;entryX=0.78788;entryY=0;entryDx=0;entryDy=0;" target="r2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="ovs" style="edgeStyle=orthogonalEdgeStyle;exitX=0.95;exitY=1;entryX=0.5;entryY=0;html=1;" target="r3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l0" edge="1" parent="1" source="r0" style="dashed=1;html=1;edgeStyle=orthogonalEdgeStyle;exitX=0.90909;exitY=1;exitDx=0;exitDy=0;entryX=0.9;entryY=0;entryDx=0;entryDy=0;" target="v0">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="190" y="220" />
+              <mxPoint x="200" y="220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="l1" edge="1" parent="1" source="r1" style="edgeStyle=orthogonalEdgeStyle;entryX=0.5;entryY=0;dashed=1;html=1;exitX=0.60606;exitY=1;exitDx=0;exitDy=0;" target="v1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" edge="1" parent="1" source="r2" style="edgeStyle=orthogonalEdgeStyle;entryX=0.5;entryY=0;dashed=1;html=1;exitX=0.60606;exitY=1;exitDx=0;exitDy=0;" target="v2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" edge="1" parent="1" source="r3" style="edgeStyle=orthogonalEdgeStyle;entryX=0.5;entryY=0;dashed=1;html=1;exitX=0.60606;exitY=1;exitDx=0;exitDy=0;" target="v3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="q1" edge="1" parent="1" source="v1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="f1" value="查表">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="q2" edge="1" parent="1" source="f1" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="f2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="q3" edge="1" parent="1" source="f2" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="f3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fn" parent="1" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="vport 是转发主体，rep 是它在主机侧的策略入口；未命中报文经 slow_fdb 上交管理 vport" vertex="1">
+          <mxGeometry height="24" width="720" x="40" y="530" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

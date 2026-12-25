@@ -1,0 +1,61 @@
+<mxfile host="localhost">
+  <diagram id="9duav0pj-8c6q" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;whiteSpace=wrap;html=1;" value="SR-IOV：PF 切分出 VF，VF 经 IOMMU 直通 guest" vertex="1">
+          <mxGeometry height="32" width="720" x="40" y="16" as="geometry" />
+        </mxCell>
+        <mxCell id="vm0" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;whiteSpace=wrap;html=1;" value="guest VM 0&#xa;VF0 驱动 + RDMA 栈" vertex="1">
+          <mxGeometry height="120" width="220" x="60" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="vm1" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;whiteSpace=wrap;html=1;" value="guest VM 1&#xa;VF1 驱动 + RDMA 栈" vertex="1">
+          <mxGeometry height="120" width="220" x="520" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cap" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontSize=11;align=left;spacingLeft=8;whiteSpace=wrap;html=1;" value="SR-IOV Extended Capability&#xa;NumVFs / TotalVFs / InitialVFs&#xa;VF BAR0–5&#xa;First VF Offset / VF Stride&#xa;VF Device ID" vertex="1">
+          <mxGeometry height="120" width="180" x="310" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iommu" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="IOMMU / SMMU：GPA → HPA，按功能隔离 DMA 空间" vertex="1">
+          <mxGeometry height="52" width="600" x="100" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="nic" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;html=1;" value="网卡（PCIe 功能集合）" vertex="1">
+          <mxGeometry height="185" width="720" x="40" y="365" as="geometry" />
+        </mxCell>
+        <mxCell id="pf" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="PF&#xa;拥有 SR-IOV 扩展能力" vertex="1">
+          <mxGeometry height="66" width="180" x="25" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="vf0" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="VF0" vertex="1">
+          <mxGeometry height="66" width="120" x="245" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="vf1" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="VF1" vertex="1">
+          <mxGeometry height="66" width="120" x="395" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="vf2" parent="nic" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="VF2 …" vertex="1">
+          <mxGeometry height="66" width="120" x="545" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="esw" parent="nic" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="eSwitch：vport 与转发规则" vertex="1">
+          <mxGeometry height="38" width="640" x="25" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="ev0" edge="1" parent="1" source="vm0" style="edgeStyle=orthogonalEdgeStyle;exitX=0.45;exitY=1;entryX=0.17;entryY=0;html=1;" target="iommu" value="guest 内存 GPA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ev1" edge="1" parent="1" source="vm1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.55;exitY=1;entryX=0.83;entryY=0;html=1;" target="iommu" value="guest 内存 GPA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ei0" edge="1" parent="1" source="iommu" style="edgeStyle=orthogonalEdgeStyle;exitX=0.17;exitY=1;entryX=0.5;entryY=0;html=1;" target="vf0" value="翻译后 DMA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ei1" edge="1" parent="1" source="iommu" style="edgeStyle=orthogonalEdgeStyle;exitX=0.83;exitY=1;entryX=0.5;entryY=0;html=1;" target="vf1" value="翻译后 DMA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="epf" edge="1" parent="1" source="pf" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;html=1;entryX=0.14063;entryY=0;entryDx=0;entryDy=0;" target="esw" value="配置 VF">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fn" parent="1" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="VF 自身不配置地址资源：BAR 尺寸与 BDF 均由 PF 的 SR-IOV 能力决定" vertex="1">
+          <mxGeometry height="24" width="720" x="40" y="565" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

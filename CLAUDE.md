@@ -9,7 +9,7 @@ RDMA 技术文章系列。所有文章位于 `articles/` 目录，按编号顺�
 ## Project Structure
 
 ```
-articles/           # 全部 md 文章 (19 篇，编号 01-19)
+articles/           # 全部 md 文章 (29 篇，编号 01-29)
 images/             # 配图 (png/svg)
 html/               # 微信公众号等排版后的 HTML 版本
 docs/superpowers/   # 文章设计和实施计划
@@ -33,6 +33,8 @@ Phase 3 (协议网络): 06-07
 Phase 4 (硬件接口): 08-09
 Phase 5 (内核调用栈): 10-17
 Phase 6 (分布式系统): 18+
+
+编号说明：24–28 为「网卡与 DPU 虚拟化」五篇连载（24 三种形态与 SR-IOV，25 eSwitch 与 vDPA，26 VM RDMA 与 DPU/SF，27 源码 VF/eSwitch/TC，28 源码 vDPA/SF），29 为 PCIe 深入。
 
 ## Writing New Articles
 

@@ -1,0 +1,139 @@
+<mxfile host="localhost">
+  <diagram id="3kl6vi5x-xzcd" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;whiteSpace=wrap;" value="vDPA 数据面调用链（Linux v6.12）" vertex="1">
+          <mxGeometry height="30" width="720" x="120" y="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;fontStyle=1;" value="① 设备创建" vertex="1">
+          <mxGeometry height="320" width="276" x="48" y="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="vdpa dev add（VDPA_CMD_DEV_NEW）" vertex="1">
+          <mxGeometry height="42" width="200" x="86" y="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="vdpa_nl_cmd_dev_add_set_doit()&#xa;vdpa/vdpa.c:595" vertex="1">
+          <mxGeometry height="42" width="200" x="86" y="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="mdev-&gt;ops-&gt;dev_add&#xa;→ mlx5_vdpa_dev_add() mlx5_vnet.c:3817" vertex="1">
+          <mxGeometry height="46" width="200" x="86" y="195" as="geometry"/>
+        </mxCell>
+        <mxCell id="7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="vdpa_alloc_device(3878)&#xa;→ _vdpa_register_device(3993)" vertex="1">
+          <mxGeometry height="42" width="200" x="86" y="254" as="geometry"/>
+        </mxCell>
+        <mxCell id="8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" value="vhost_vdpa_probe() vhost/vdpa.c:1559&#xa;创建 /dev/vhost-vdpa" vertex="1">
+          <mxGeometry height="42" width="200" x="86" y="309" as="geometry"/>
+        </mxCell>
+        <mxCell id="9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;fontStyle=1;" value="② 队列建立：记录 → 下发" vertex="1">
+          <mxGeometry height="430" width="276" x="342" y="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="VHOST_SET_VRING_ADDR" vertex="1">
+          <mxGeometry height="36" width="200" x="380" y="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="vhost_vdpa_vring_ioctl()(632)&#xa;→ vhost_vring_ioctl → set_vq_address" vertex="1">
+          <mxGeometry height="46" width="200" x="380" y="134" as="geometry"/>
+        </mxCell>
+        <mxCell id="12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" value="mlx5_vdpa_set_vq_address()&#xa;mlx5_vnet.c:2452（仅记录，不碰硬件）" vertex="1">
+          <mxGeometry height="46" width="200" x="380" y="193" as="geometry"/>
+        </mxCell>
+        <mxCell id="13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="VHOST_VDPA_SET_STATUS&#xa;→ 置 DRIVER_OK" vertex="1">
+          <mxGeometry height="42" width="200" x="380" y="252" as="geometry"/>
+        </mxCell>
+        <mxCell id="14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="mlx5_vdpa_set_status()(3178)&#xa;→ setup_vq_resources(true)(3207)" vertex="1">
+          <mxGeometry height="42" width="200" x="380" y="307" as="geometry"/>
+        </mxCell>
+        <mxCell id="15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" value="create_virtqueue()(878)&#xa;以 CREATE_GENERAL_OBJECT 写入地址与 mkey" vertex="1">
+          <mxGeometry height="46" width="200" x="380" y="362" as="geometry"/>
+        </mxCell>
+        <mxCell id="16" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#666666;whiteSpace=wrap;" value="地址只在 DRIVER_OK 这一次进入硬件；&#xa;尺寸变化则先 teardown 再重建" vertex="1">
+          <mxGeometry height="50" width="196" x="382" y="416" as="geometry"/>
+        </mxCell>
+        <mxCell id="17" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;fontStyle=1;" value="③ 数据面：门铃与中断" vertex="1">
+          <mxGeometry height="430" width="276" x="636" y="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="18" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="kick：handle_vq_kick()&#xa;vhost/vdpa.c:166" vertex="1">
+          <mxGeometry height="42" width="200" x="674" y="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="19" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="mlx5_vdpa_kick_vq()(2428)&#xa;iowrite16 写 BAR 门铃页" vertex="1">
+          <mxGeometry height="46" width="200" x="674" y="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" value="硬件 DMA 读描述符、收发到 guest 内存&#xa;（MR / mkey 翻译 GPA）" vertex="1">
+          <mxGeometry height="46" width="200" x="674" y="199" as="geometry"/>
+        </mxCell>
+        <mxCell id="21" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="完成：mlx5_vdpa_int_handler()(1448)" vertex="1">
+          <mxGeometry height="36" width="200" x="674" y="258" as="geometry"/>
+        </mxCell>
+        <mxCell id="22" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="event_cb → eventfd_signal&#xa;或经 irq bypass 直接注入 guest" vertex="1">
+          <mxGeometry height="46" width="200" x="674" y="307" as="geometry"/>
+        </mxCell>
+        <mxCell id="23" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" value="used ring 推进，guest 看到完成" vertex="1">
+          <mxGeometry height="42" width="200" x="674" y="366" as="geometry"/>
+        </mxCell>
+        <mxCell id="24" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#666666;whiteSpace=wrap;" value="内核与 vhost-vdpa 只做两件事：初始化时装配队列与映射，运行时把事件翻译成一次寄存器写或一次 eventfd 信号；报文始终在硬件与 guest 内存之间流动" vertex="1">
+          <mxGeometry height="30" width="720" x="120" y="500" as="geometry"/>
+        </mxCell>
+        <mxCell id="a1" edge="1" parent="1" source="4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="5">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a2" edge="1" parent="1" source="5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="6">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a3" edge="1" parent="1" source="6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="7">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="a4" edge="1" parent="1" source="7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="8">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="b1" edge="1" parent="1" source="10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="11">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="b2" edge="1" parent="1" source="11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="12">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="b3" edge="1" parent="1" source="12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="13">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="b4" edge="1" parent="1" source="13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="14">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="b5" edge="1" parent="1" source="14" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="15">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="b6" edge="1" parent="1" source="12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#d79b00;fontSize=10;" target="15" value="下发记录">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="612" y="216"/>
+              <mxPoint x="612" y="385"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c1" edge="1" parent="1" source="18" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="19">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="c2" edge="1" parent="1" source="19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="20">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="c3" edge="1" parent="1" source="20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="21">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="c4" edge="1" parent="1" source="21" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="22">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="c5" edge="1" parent="1" source="22" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#666666;" target="23">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="x1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#82b366;" edge="1" parent="1" source="8" target="10"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="336" y="330"/><mxPoint x="336" y="103"/></Array></mxGeometry></mxCell>
+        <mxCell id="x2" edge="1" parent="1" source="15" style="rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#b85450;fontSize=10;labelBackgroundColor=default;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.6087;exitDx=0;exitDy=0;entryX=0;entryY=0.67391;entryDx=0;entryDy=0;" target="20" value="队列就绪后收发">
+          <mxGeometry relative="1" x="-0.567" as="geometry">
+            <mxPoint y="8" as="offset"/>
+            <Array as="points">
+              <mxPoint x="650" y="390"/>
+              <mxPoint x="650" y="230"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

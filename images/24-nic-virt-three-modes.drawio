@@ -1,0 +1,97 @@
+<mxfile host="localhost">
+  <diagram id="s43aupq3-mqoo" name="Page-1">
+    <mxGraphModel dx="1096" dy="657" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;whiteSpace=wrap;html=1;" value="三种虚拟化形态：数据面控制权的三种归属" vertex="1">
+          <mxGeometry height="34" width="720" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="h1" parent="1" style="text;align=center;verticalAlign=middle;fontSize=14;fontStyle=1;whiteSpace=wrap;html=1;" value="virtio 软件" vertex="1">
+          <mxGeometry height="26" width="200" x="40" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" parent="1" style="text;align=center;verticalAlign=middle;fontSize=14;fontStyle=1;whiteSpace=wrap;html=1;" value="VF 直通" vertex="1">
+          <mxGeometry height="26" width="200" x="295" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" parent="1" style="text;align=center;verticalAlign=middle;fontSize=14;fontStyle=1;whiteSpace=wrap;html=1;" value="vDPA" vertex="1">
+          <mxGeometry height="26" width="200" x="550" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;whiteSpace=wrap;html=1;" value="guest：virtio-net 驱动" vertex="1">
+          <mxGeometry height="52" width="200" x="40" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" parent="1" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;whiteSpace=wrap;html=1;" value="QEMU / vhost-net 线程&#xa;逐包软件转发" vertex="1">
+          <mxGeometry height="60" width="200" x="40" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="tap 设备 / 软件 vSwitch" vertex="1">
+          <mxGeometry height="52" width="200" x="40" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="网卡（普通队列）" vertex="1">
+          <mxGeometry height="52" width="200" x="40" y="368" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" parent="1" style="text;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#b85450;whiteSpace=wrap;html=1;" value="控制权：软件" vertex="1">
+          <mxGeometry height="26" width="200" x="40" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;whiteSpace=wrap;html=1;" value="guest：mlx5_core（VF）" vertex="1">
+          <mxGeometry height="52" width="200" x="295" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="VF 直通：硬件队列&#xa;VF 直接 DMA guest 内存" vertex="1">
+          <mxGeometry height="60" width="200" x="295" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" parent="1" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;whiteSpace=wrap;html=1;" value="eSwitch 流表" vertex="1">
+          <mxGeometry height="52" width="200" x="295" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="网卡（VF + PF）" vertex="1">
+          <mxGeometry height="52" width="200" x="295" y="368" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" parent="1" style="text;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#82b366;whiteSpace=wrap;html=1;" value="控制权：硬件" vertex="1">
+          <mxGeometry height="26" width="200" x="295" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;whiteSpace=wrap;html=1;" value="guest：virtio-net 驱动" vertex="1">
+          <mxGeometry height="52" width="200" x="550" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="1" style="rounded=1;fillColor=#f8cecc;strokeColor=#b85450;whiteSpace=wrap;html=1;" value="vhost-vdpa：只转发通知&#xa;队列交硬件执行" vertex="1">
+          <mxGeometry height="60" width="200" x="550" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="硬件 virtqueue&#xa;（virtio 语义）" vertex="1">
+          <mxGeometry height="52" width="200" x="550" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;whiteSpace=wrap;html=1;" value="网卡（vDPA 设备）" vertex="1">
+          <mxGeometry height="52" width="200" x="550" y="368" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="1" style="text;align=center;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#6c8ebf;whiteSpace=wrap;html=1;" value="控制权：前端软件 + 后端硬件" vertex="1">
+          <mxGeometry height="26" width="200" x="550" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="a1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="a2" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="a3" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="a4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" edge="1" parent="1" source="b1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" edge="1" parent="1" source="b2" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" edge="1" parent="1" source="b3" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="b4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g1" edge="1" parent="1" source="c1" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g2" edge="1" parent="1" source="c2" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="g3" edge="1" parent="1" source="c3" style="edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="text;align=center;verticalAlign=middle;fontSize=12;fontColor=#666666;whiteSpace=wrap;html=1;" value="可迁移性：状态在内存，可随时导出　|　状态驻留硬件，迁移困难　|　状态可暂停、导出并在目的端重建" vertex="1">
+          <mxGeometry height="30" width="720" x="40" y="486" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
